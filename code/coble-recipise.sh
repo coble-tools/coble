@@ -524,7 +524,7 @@ while IFS= read -r line || [[ -n "$line" ]]; do
                             echo "ln -sf \$CONDA_PREFIX/bin/x86_64-conda-linux-gnu-gcc \$CONDA_PREFIX/bin/gcc" >> "$RECIPE_FILE"
                             echo "ln -sf \$CONDA_PREFIX/bin/x86_64-conda-linux-gnu-g++ \$CONDA_PREFIX/bin/g++" >> "$RECIPE_FILE"
                             echo "ln -sf \$CONDA_PREFIX/bin/x86_64-conda-linux-gnu-gfortran \$CONDA_PREFIX/bin/gfortran" >> "$RECIPE_FILE"
-                            echo "ln -sf /usr/bin/ld \${CONDA_PREFIX}/x86_64-conda-linux-gnu/bin/ld" >> "$RECIPE_FILE"
+                            # echo "ln -sf /usr/bin/ld \${CONDA_PREFIX}/x86_64-conda-linux-gnu/bin/ld" >> "$RECIPE_FILE"
                         elif [[ $OS == "linux" ]]; then
                             echo "# Detected Linux $ARCH - using generic linux compilers (no sysroot_linux-64, that's x86_64-only)" >> "$RECIPE_FILE"
                             echo "${CONDA_ALIAS} install -y --solver=${SOLVER} $UPDATE_CONDA -c conda-forge c-compiler cxx-compiler" >>  "$RECIPE_FILE"
