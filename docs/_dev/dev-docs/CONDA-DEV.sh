@@ -1,7 +1,6 @@
 
 https://anaconda.org/rachelsa
-log in with rachelalcraft@gmail.com
-
+log in with gmail
 conda create -n build-conda
 conda activate build-conda
 conda install -c conda-forge requests conda-build anaconda-client conda-index
