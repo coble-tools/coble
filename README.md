@@ -106,3 +106,5 @@ The docker build will have created a Dockerfile (with commented header section t
 ## Developers Guide
 For Developers of COBLE please refer to this guide: [DEV Guide](docs/DEV.md)  
 
+## Licence
+COBLE is free software, licensed under the GNU General Public License, version 3 or (at your option) any later version (GPL-3.0-or-later). See [LICENSE](LICENSE).

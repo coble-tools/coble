@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 
-# Detect install context (bin vs code dir)
+# Detect install context (code dir vs share/coble)
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 script_base="$(basename "$script_dir")"
-if [[ "$script_base" == "bin" ]]; then
-	install_context="conda"
-else
+if [[ "$script_base" == "code" ]]; then
 	install_context="github"
+else
+	install_context="conda"
 fi
 VERSION="0.2.6"
 # Optionally, you can use $install_context in help or logic
@@ -108,7 +108,7 @@ if [[ "$1" == "me" ]]; then
 	fi
 
 	echo "[coble-me] Listing coble recipe files in $recipe_root:" >&2
-	find "$recipe_root" -type f -name "*.cbl" -printf "  %TY-%Tm-%Td %TH:%TM:%TS %p\n" | sort
+	find "$recipe_root" -type f -name "*.cbl" -exec ls -ltr {} +
 
 	cbl_count=0
 	echo "[coble-me] Showing top header for export cbl file" >&2

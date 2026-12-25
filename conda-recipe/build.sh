@@ -1,20 +1,16 @@
 #!/bin/bash
 set -euo pipefail
 
-mkdir -p "$PREFIX/bin"
-mkdir -p "$PREFIX/bin/validate"
+SHARE="$PREFIX/share/coble"
+mkdir -p "$PREFIX/bin" "$SHARE"
 
-# Copy and make executable all coble-* files (scripts, R files, Dockerfile, etc.)
-for f in code/coble*; do
-    cp "$f" "$PREFIX/bin/"
-    chmod +x "$PREFIX/bin/$(basename "$f")"
-done
+cp code/coble code/coble-*.sh code/coble-*.R code/coble*.Dockerfile code/tml_*.cbl "$SHARE/"
+chmod +x "$SHARE/coble" "$SHARE"/coble-*.sh "$SHARE"/coble-*.R
 
-# Copy .cbl templates as-is — not executable
-for f in code/tml_*.cbl; do
-    cp "$f" "$PREFIX/bin/"
-done
-
-# Non-executable extras
-cp README.md "$PREFIX/bin/README.md"
-cp code/validate/validate.sh "$PREFIX/bin/validate/validate.sh"
+# Launcher on the PATH
+cat > "$PREFIX/bin/coble" <<'LAUNCHER'
+#!/usr/bin/env bash
+bin_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+exec "$bin_dir/../share/coble/coble" "$@"
+LAUNCHER
+chmod +x "$PREFIX/bin/coble"

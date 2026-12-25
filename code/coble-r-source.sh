@@ -244,7 +244,7 @@ about:
   summary: Placeholder for source-built R ${R_VERSION}
 EOF
 
-if [ -f ~/.bashrc ]; then source ~/.bashrc; else if command -v conda &> /dev/null; then eval "$(conda shell.bash hook)"; fi
+if [ -f ~/.bashrc ]; then source ~/.bashrc; elif command -v conda &> /dev/null; then eval "$(conda shell.bash hook)"; fi
 conda build /tmp/r-base-recipe
 conda install --use-local r-base=${R_VERSION}
 

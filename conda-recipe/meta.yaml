@@ -23,10 +23,11 @@ test:
     - bash tests/conda/tests.sh
     - test -f "$PREFIX/bin/coble"
     - test -x "$PREFIX/bin/coble"
+    - coble --version
 
 about:
   home: https://coble-tools.github.io/coble/
-  license: GPL-3.0
+  license: GPL-3.0-or-later
   license_file: LICENSE
   summary: 'COBLE: COnda BuiLdEr'
   description: |

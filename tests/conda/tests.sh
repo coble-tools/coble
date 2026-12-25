@@ -12,7 +12,7 @@ else
 fi
 
 # Check there are multiple .sh scripts installed
-SH_COUNT=$(ls "$PREFIX/bin/coble-"*.sh 2>/dev/null | wc -l)
+SH_COUNT=$(ls "$PREFIX/share/coble/coble-"*.sh 2>/dev/null | wc -l)
 if [ "$SH_COUNT" -gt 3 ]; then
     echo "[PASS] $SH_COUNT coble .sh scripts found"
 else
@@ -20,7 +20,7 @@ else
 fi
 
 # Check there are multiple .cbl templates installed
-CBL_COUNT=$(ls "$PREFIX/bin/tml_"*.cbl 2>/dev/null | wc -l)
+CBL_COUNT=$(ls "$PREFIX/share/coble/tml_"*.cbl 2>/dev/null | wc -l)
 if [ "$CBL_COUNT" -gt 3 ]; then
     echo "[PASS] $CBL_COUNT .cbl templates found"
 else
