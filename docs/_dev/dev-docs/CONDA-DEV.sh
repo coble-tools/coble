@@ -13,7 +13,7 @@ conda build conda-recipe
 # The build command will show where the package was saved
 # It will look something like:  /path/to/conda-bld/noarch/my-bash-utility-1.0.0-0.tar.bz2
 
-# rachelsa, <password> (familiar home password)
+# rachelsa, <password> 
 anaconda org login # interactivly click the link and log in
 
 anaconda upload --user rachelsa --force --label main /home/ralcraft/miniforge3/envs/build-conda/conda-bld/noarch/coble-0.0.4-0.conda
