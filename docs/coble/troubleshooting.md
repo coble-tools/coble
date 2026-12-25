@@ -43,6 +43,12 @@ Delete the corrupted package it will be recreated:
 rm -rf /home/ralcraft/miniconda/pkgs/r-base-4.4.2-hc737e89_2
 ```
 
+If the problem persists, you can clear the conda package cache yourself. `COBLE` does not do this for you, because the cache is shared by all your conda environments:
+```bash
+conda clean --all
+```
+This removes unused packages and downloads, so later installs may need to download them again.
+
 # API limit
 The error you will seee is `{"message":"API rate limit exceeded for ...}`.
 Or:  `HTTP error 403.
