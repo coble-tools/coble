@@ -225,6 +225,7 @@ if [[ "$1" == "build" || "$1" == "update" ]]; then
 
 	echo "[coble 4/6] Created recipe, proceeding to creation from $DELTA_FILE" >&2
 
+	summary_lines=$(cat "$summary_file" 2>/dev/null | wc -l)
 	result=$("$script_dir/coble-create.sh" --recipe-bash "$DELTA_FILE" "${@:2}" --env "$resolved_env")
 
 	if [[ $? -ne 0 ]]; then
@@ -249,7 +250,13 @@ if [[ "$1" == "build" || "$1" == "update" ]]; then
 	#echo "[coble 5/5] Created env, proceeding to network from file $capture_file" >&2
 	#result=$("$script_dir/coble-network.sh" --frozen "$capture_file" "${@:2}")
 
-	echo "[coble 6/6] Completed succesfully." >&2
+	# only count skipped commands from this run, as the summary file is added to each time
+	skipped=$(tail -n +$((summary_lines + 1)) "$summary_file" 2>/dev/null | grep -c "NOT exiting due to --skip-errors flag")
+	if [[ $skipped -gt 0 ]]; then
+		echo "[coble 6/6] Completed, but $skipped command(s) failed and were skipped. See $summary_file" >&2
+	else
+		echo "[coble 6/6] Completed successfully." >&2
+	fi
 	echo "[coble] To activate environment call:" >&2
 	echo "    conda activate $resolved_env" >&2
 	echo "  then validate the environment with:" >&2

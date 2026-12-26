@@ -37,13 +37,15 @@ KEEP_LOGS=0
 OUTDIR="."
 EXIT_ON_ERROR=1
 DRY_RUN=false
+SKIPPED_COUNT=0
+DONE_LINES=0
 
 show_help() {
     echo "Usage: $0  --env NEW_ENV --recipe-bash RECIPE_FILE"
     echo "  --env      NEW_ENV Overwrite to a new environment from the generated recipe script"
     echo "  --recipe-bash    RECIPE    Specify input recipe shell script (required)"
     echo "  --debug    Keep interim logs for debugging (optional)"
-    echo "  --skip-errors  Exit on first error (not default behavior)"
+    echo "  --skip-errors  Continue after a failed command (default is to exit on first error)"
     echo "  --dry-run  Show the commands that would be run without executing them"
     echo "  -h,--help  Show this help message and exit"
 }
@@ -218,26 +220,35 @@ run_line() {
         echo "[coble-create] End time: $(date '+%Y-%m-%d %H:%M:%S')" >> "$TIME_FILE"
         echo "[coble-create] Duration: ${DURATION}s" >> "$TIME_FILE"
     else
-        # the last install failed so remove it from done file
-        sed -i '' -e '$d' "$RECIPE_DONE_FILE" 2>/dev/null || sed -i -e '$d' "$RECIPE_DONE_FILE"
-        sed -i '' -e '$s/^/#/' "$RECIPE_DONE_FILE" 2>/dev/null || sed -i -e '$s/^/#/' "$RECIPE_DONE_FILE"
-        echo "# Removed final line due to error" >> "$RECIPE_DONE_FILE"
-        if [[ "$EXIT_ON_ERROR" == "1" ]]; then
-            echo "[coble-errors] Errors found (cmd_status=$cmd_status, err_code=$err_code), exiting due to --skip-errors flag" >> "$TIME_FILE"
+        # the last command failed so remove all of its lines from the done file
+        head -n "$DONE_LINES" "$RECIPE_DONE_FILE" > "$RECIPE_DONE_FILE.tmp" && mv "$RECIPE_DONE_FILE.tmp" "$RECIPE_DONE_FILE"
+        echo "# Removed failed command due to error" >> "$RECIPE_DONE_FILE"
+        # without the environment, later installs would go into the wrong one, so never skip these
+        env_setup=false
+        if [[ $cmd_status -ne 0 && "$buffer" =~ ^[[:space:]]*(conda|mamba|micromamba)[[:space:]]+(create|activate) ]]; then
+            env_setup=true
+        fi
+        if [[ "$EXIT_ON_ERROR" == "1" || "$env_setup" == true ]]; then
+            if [[ "$EXIT_ON_ERROR" == "1" ]]; then
+                reason="use --skip-errors to continue past errors"
+            else
+                reason="--skip-errors does not apply to creating or activating the environment"
+            fi
+            echo "[coble-errors] Errors found (cmd_status=$cmd_status, err_code=$err_code), exiting: $reason" >> "$TIME_FILE"
             echo "[coble-create] End time: $(date '+%Y-%m-%d %H:%M:%S')" >> "$TIME_FILE"
+            echo "[coble-create] Error: Command failed: $buffer" >&2
+            echo "[coble-create] Exiting: $reason" >&2
+            echo N
             exit 1
         else
+            SKIPPED_COUNT=$((SKIPPED_COUNT + 1))
+            echo "[coble-create] Skipping failed command: $buffer" >&2
             echo "[coble-errors] Errors found (cmd_status=$cmd_status, err_code=$err_code), NOT exiting due to --skip-errors flag" >> "$TIME_FILE"
             echo "[coble-create] End time: $(date '+%Y-%m-%d %H:%M:%S')" >> "$TIME_FILE"
             echo "[coble-create] Duration: ${DURATION}s" >> "$TIME_FILE"
         fi
     fi
     echo "#####################################################"
-    if [[ $cmd_status -ne 0 ]]; then
-        echo "[coble-create] Error: Command failed: $buffer" >&2
-        echo N
-        exit 3
-    fi
 }
 
 
@@ -246,6 +257,9 @@ run_line() {
 while IFS= read -r line || [[ -n "$line" ]]; do
     # Copy the last log file to LOG_FILE_date and start a new one
     # but only if it has more than 10 lines
+    if [[ -z "$buffer" ]]; then
+        DONE_LINES=$(wc -l < "$RECIPE_DONE_FILE")
+    fi
     echo "$line" >> "$RECIPE_DONE_FILE"
     line_count=$(wc -l < "$LOG_FILE")
     if [[ $line_count -gt 3 ]]; then
@@ -255,7 +269,7 @@ while IFS= read -r line || [[ -n "$line" ]]; do
         : > "$LOG_FILE"
     fi
     line_count=$(wc -l < "$ERROR_FILE")
-    if [[ $line_count -gt 3 ]]; then
+    if [[ $line_count -gt 0 ]]; then
         if [[ $KEEP_LOGS -eq 1 ]]; then
             cp "$ERROR_FILE" "${ERROR_FILE%.err}.err_${current_line}_${total_lines}.err"
         fi
@@ -299,6 +313,7 @@ seconds=$((DURATION % 60))
 echo "--------------------------------------" >> "$TIME_FILE"
 echo "[coble-create] Recipe created at: $(date '+%Y-%m-%d %H:%M:%S')" >> "$TIME_FILE"
 echo "[coble-create] Recipe took: ${hours}h ${minutes}m ${seconds}s" >> "$TIME_FILE"
+echo "[coble-create] Failed commands skipped: $SKIPPED_COUNT" >> "$TIME_FILE"
 echo "--------------------------------------" >> "$TIME_FILE"
 
 echo "[coble-create] Recreate process completed." >&2

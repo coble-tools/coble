@@ -259,6 +259,7 @@ echo "${CONDA_EXE} deactivate | true" >> "$RECIPE_FILE"
 echo "${CONDA_EXE} deactivate | true" >> "$RECIPE_FILE"
 echo "# activate environment" >> "$RECIPE_FILE"
 echo "${CONDA_EXE} activate ${ENV_INPUT}" >> "$RECIPE_FILE"
+echo "mkdir -p \${CONDA_PREFIX}/bin" >> "$RECIPE_FILE"
 echo "" >> "$RECIPE_FILE"
 echo "export PYTHONNOUSERSITE=1" >> "$RECIPE_FILE"
 echo "export | grep PYTHONNOUSERSITE" >> "$RECIPE_FILE"
@@ -757,7 +758,6 @@ echo "mkdir -p \${CONDA_PREFIX}/coble-recipe" >> "$RECIPE_FILE"
 echo "cp $YAML_FILE \${CONDA_PREFIX}/coble-recipe" >> "$RECIPE_FILE"
 
 # copy all contents of coble/bin into bin of env for access to coble tools
-echo "mkdir -p \${CONDA_PREFIX}/bin" >> "$RECIPE_FILE"
 echo "[coble-recipise] Copying coble tools into environment bin for access within environment" >&2
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 echo "cp $script_dir/coble \${CONDA_PREFIX}/bin/" >> "$RECIPE_FILE"
