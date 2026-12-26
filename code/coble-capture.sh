@@ -346,7 +346,7 @@ while IFS=$'\t' read -r manager pkg src path; do
     elif [[ "$manager" == "conda" && "$pkg" == python=* ]]; then
         PYTHON_VERSION="python=${pkg#python=}@$src"
         echo "[coble-export] Python detected in environment."
-	elif [[ "$manager" == "conda" && ( "$pkg" == "gcc="* || "$pkg" == "gxx="* ) ]]; then
+	elif [[ "$manager" == "conda" && ( "$pkg" == "gcc="* || "$pkg" == "gcc_linux-64="* || "$pkg" == "gcc_linux-aarch64="* || "$pkg" == "gcc_impl_linux-"* ) ]]; then
         COMPILE_VERSION="${pkg#*=}"
         echo "[coble-export] Compile tools detected in environment."
     fi
@@ -391,7 +391,12 @@ echo "[coble-export] Detected conda python version: $PYTHON_VERSION" >&2
 	fi
     # Get env vars and format for YAML
 	echo -e "flags:"
-	echo -e "  - compile: tools=true"
+	# on Linux the exact compiler packages are all listed below, a tools flag would add extra ones
+	if [[ -n "$COMPILE_VERSION" ]]; then
+		echo -e "  # compiler: gcc $COMPILE_VERSION, installed from the exact packages listed below"
+	elif [[ "$(uname -s)" != "Linux" ]]; then
+		echo -e "  - compile: tools=true"
+	fi
 	echo -e "  - dependencies: false"
     echo -e "  - priority: flexible"
 	conda env config vars list | sort | while IFS='=' read -r key value; do
@@ -407,9 +412,6 @@ echo "[coble-export] Detected conda python version: $PYTHON_VERSION" >&2
 			echo "  - export: $key=\"$value\""
 		fi
 	done
-    #if [[ -n "$COMPILE_VERSION" ]]; then
-    #    echo -e "  - compile-tools: $COMPILE_VERSION"
-    #fi
 } > "$AGGREGATE_TXT"
 
 # Now loop through the sorted file and keep as a variable the current manager
