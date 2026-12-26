@@ -4,7 +4,6 @@
 #    docker build -f "$DOCKERFILE" \
 #    --build-arg RECIPE_CBL="$INPUT_RECIPE" \
 #    --build-arg BUILD_TAG="$ENV_NAME" \
-#    --build-arg GITHUB_PAT="$GITHUB_PAT" \
 #    --build-arg VAL_FILE="$VAL_FILE" \
 #    --build-arg VAL_FOLDER="$VAL_FOLDER" \
 #    --build-arg UBUNTU_VERSION="$UBUNTU_VERSION" \

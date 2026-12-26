@@ -34,6 +34,18 @@ show_help() {
 	echo "  $0 me "
 }
 
+env_exists() {
+	if [[ "$1" == */* ]]; then
+		[[ -d "$1/conda-meta" ]] && return 0 || return 1
+	fi
+	local env_list
+	if ! env_list=$( { [ -f ~/.bashrc ] && source ~/.bashrc; conda env list; } 2>/dev/null ); then
+		echo "[coble] Could not run 'conda env list', so cannot check whether $1 exists. Stopping." >&2
+		exit 1
+	fi
+	awk '{print $1}' <<< "$env_list" | grep -Fxq -- "$1"
+}
+
 start_time=$(date +%s)
 
 echo '╔════════════════════════════════════════════════════════════╗'
@@ -200,7 +212,9 @@ if [[ "$1" == "build" || "$1" == "update" ]]; then
 	base_name="${recipe_file##*/}"
     base_name_noext="${base_name%.*}"
     RESULTS_DIR="$(dirname "$recipe_file")"
-	done_recipe="$RESULTS_DIR/${base_name_noext}.done"
+	env_label="${resolved_env%/}"
+	env_label="${env_label##*/}"
+	done_recipe="$RESULTS_DIR/${base_name_noext}_${env_label}.done"
 	summary_file="$RESULTS_DIR/${base_name_noext}_summary.txt"
 	capture_file="$RESULTS_DIR/${base_name_noext}_export.cbl"
 
@@ -209,6 +223,23 @@ if [[ "$1" == "build" || "$1" == "update" ]]; then
 	    echo "[coble 3/6] Created recipe, rebuilding environment." >&2
 	    : > "$done_recipe"
 		: > "$summary_file"
+	else
+		create_line=$(grep -m1 "^conda create --no-default-packages" "$recipe_file")
+		# the done file used to be shared between environments, only use it for the one it was started for
+		old_done="$RESULTS_DIR/${base_name_noext}.done"
+		if [[ ! -f "$done_recipe" && -f "$old_done" && "$(grep -m1 "^conda create --no-default-packages" "$old_done")" == "$create_line" ]]; then
+			cp "$old_done" "$done_recipe"
+		fi
+		if env_exists "$resolved_env"; then
+			if ! grep -Fxq -- "$create_line" "$done_recipe" 2>/dev/null; then
+				echo "[coble] Environment $resolved_env already exists, but there is no record of building it from this recipe." >&2
+				echo "[coble] Nothing has been changed. Use a different --env, or --rebuild to DELETE it and build it again." >&2
+				exit 1
+			fi
+		elif [[ -s "$done_recipe" ]]; then
+			echo "[coble] Environment $resolved_env no longer exists, building it from the start." >&2
+			: > "$done_recipe"
+		fi
 	fi
 
 	update_success=$("$script_dir/coble-update.sh" --done-recipe "$done_recipe" --all-recipe "$recipe_file")
@@ -226,7 +257,7 @@ if [[ "$1" == "build" || "$1" == "update" ]]; then
 	echo "[coble 4/6] Created recipe, proceeding to creation from $DELTA_FILE" >&2
 
 	summary_lines=$(cat "$summary_file" 2>/dev/null | wc -l)
-	result=$("$script_dir/coble-create.sh" --recipe-bash "$DELTA_FILE" "${@:2}" --env "$resolved_env")
+	result=$("$script_dir/coble-create.sh" --recipe-bash "$DELTA_FILE" "${@:2}" --env "$resolved_env" --done-recipe "$done_recipe")
 
 	if [[ $? -ne 0 ]]; then
 		echo "[coble] Error in environment creation, please review logs before resuming." >&2

@@ -39,6 +39,8 @@ stdout_patterns=(
 )
 error_patterns=(
     "* removing"
+    "had non-zero exit status"
+    "download of package"
     #"fatal"
     "EnvironmentNotWritableError"
     "Rscript: command not found"

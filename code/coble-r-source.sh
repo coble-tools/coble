@@ -246,7 +246,7 @@ EOF
 
 if [ -f ~/.bashrc ]; then source ~/.bashrc; elif command -v conda &> /dev/null; then eval "$(conda shell.bash hook)"; fi
 conda build /tmp/r-base-recipe
-conda install --use-local r-base=${R_VERSION}
+conda install -y --use-local r-base=${R_VERSION}
 
 
 echo "Done! R ${R_VERSION} is installed at: ${INSTALL_PREFIX}/bin/R"

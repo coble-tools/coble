@@ -61,7 +61,7 @@ The Dockerfile includes a commented header section that shows the build args use
 #    docker build -f "$DOCKERFILE" \
 #    --build-arg RECIPE_CBL="$INPUT_RECIPE" \
 #    --build-arg BUILD_TAG="$ENV_NAME" \
-#    --build-arg GITHUB_PAT="$GITHUB_PAT" \
+#    --secret id=github_pat,env=GITHUB_PAT \
 #    --build-arg VAL_FILE="$VAL_FILE" \
 #    --build-arg VAL_FOLDER="$VAL_FOLDER" \
 #    --no-cache \
@@ -78,7 +78,7 @@ coble build --recipe my-recipe.cbl --env my-env
 --- Optional arguments:
 - `--alias` <exe>: Can pass in an alternative solver to conda eg mamba or a path.
 - `--containers` <docker,singularity,apptainer,conda>: default is conda, comma delim list of containers.
-- `--rebuild`: Clean and rebuild the environment from scratch.
+- `--rebuild`: Delete the environment and rebuild it from scratch. Without this, `COBLE` stops if the environment already exists and it has no record of building it from this recipe.
 - `--skip-errors`: continue building even if some packages fail to install. Default behaviour os to exit and promt you to fix.
 - `--include-r-forge`: include R-Forge when looking for packages as URLs through `find:` - by default it is turned off as it is slow.
 - `--debug`: keep all interim log files.

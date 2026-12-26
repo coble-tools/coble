@@ -109,8 +109,8 @@ Rscript -e 'install.packages("dplyr", repos="https://cloud.r-project.org", depen
 ```
 </details>
 
-## 3) and 4) example.delta and example.done
-These files are used to track the progress of the build. The `example.delta` file contains the commands that are yet to be executed, while the `example.done` file contains the commands that have been successfully executed. This allows coble to resume the build process from where it left off in case of an interruption or error. If the first time there will be no delta file, and the done file will be populated with the entire contents of the bash recipe. Subsequent amendmetns will be checked against this file and only *different* commands will be included in the `.delta` file. It is the `.delta` file that is really executed. The done file is added to as the build progresses and commands complete successfully.  
+## 3) and 4) example.delta and example_my-env.done
+These files are used to track the progress of the build. The `example.delta` file contains the commands that are yet to be executed, while the `example_my-env.done` file contains the commands that have been successfully executed in that environment (there is one for each environment you build from the recipe). This allows coble to resume the build process from where it left off in case of an interruption or error. If the first time there will be no delta file, and the done file will be populated with the entire contents of the bash recipe. Subsequent amendmetns will be checked against this file and only *different* commands will be included in the `.delta` file. It is the `.delta` file that is really executed. The done file is added to as the build progresses and commands complete successfully.  
 *You do not really need  to look at these files unless you are debugging a build issue.*
 
 ## 5) and 6) stdout and stderr logs: example.log and example.err

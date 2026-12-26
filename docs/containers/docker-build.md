@@ -53,7 +53,7 @@ Alternatively the steps can be done manually:
 docker build -f code/Dockerfile.cbl \
   --build-arg RECIPE_CBL=config/basic.cbl \
   --build-arg BUILD_TAG=basic \
-  --build_arg GITHUB_PAT=$GITHUB_PAT \
+  --secret id=github_pat,env=GITHUB_PAT \
   --build_arg UBUNTU_VER=22.04 \
   -t basic-cbl .
 ```

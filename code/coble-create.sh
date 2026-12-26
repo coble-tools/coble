@@ -44,6 +44,7 @@ show_help() {
     echo "Usage: $0  --env NEW_ENV --recipe-bash RECIPE_FILE"
     echo "  --env      NEW_ENV Overwrite to a new environment from the generated recipe script"
     echo "  --recipe-bash    RECIPE    Specify input recipe shell script (required)"
+    echo "  --done-recipe    FILE    Record of commands already run (default: next to the recipe)"
     echo "  --debug    Keep interim logs for debugging (optional)"
     echo "  --skip-errors  Continue after a failed command (default is to exit on first error)"
     echo "  --dry-run  Show the commands that would be run without executing them"
@@ -59,6 +60,10 @@ while [[ $# -gt 0 ]]; do
             ;;
         --env)
             NEW_ENV="$2"
+            shift; shift
+            ;;
+        --done-recipe)
+            RECIPE_DONE_FILE="$2"
             shift; shift
             ;;
         --debug)
@@ -127,7 +132,7 @@ root_file="$RESULTS_DIR/${base_name_noext}"
 LOG_FILE="${root_file}.log"
 ERROR_FILE="${root_file}.err"
 TIME_FILE="${root_file}_summary.txt"
-RECIPE_DONE_FILE="${root_file}.done"
+RECIPE_DONE_FILE="${RECIPE_DONE_FILE:-${root_file}.done}"
 RECIPE_DEP_FILE="${root_file}_dep.txt"
 # Clear previous log file and tike file
 : > "$LOG_FILE"
@@ -208,7 +213,8 @@ run_line() {
     echo "" >> "$TIME_FILE"
     echo "[coble-create] Start time: $(date '+%Y-%m-%d %H:%M:%S') $current_line/$total_lines" >> "$TIME_FILE"
     echo "install: $buffer" >> "$TIME_FILE"
-    eval "$buffer"
+    # no stdin, or the command could read the rest of the recipe
+    eval "$buffer" < /dev/null
     cmd_status=$?
     END_TIME=$(date +%s)
     DURATION=$((END_TIME - START_TIME))

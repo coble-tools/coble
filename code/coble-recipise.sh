@@ -58,6 +58,11 @@ remove_trailing_backslash() {
     fi
 }
 
+# Pinned CRAN version: the current version is in src/contrib, older ones are in Archive
+pinned_cran_line() {
+    echo "Rscript -e 'p <- \"$1\"; v <- \"$2\"; ok <- function() p %in% rownames(installed.packages()) && packageVersion(p) == v; f <- paste0(p, \"_\", v, \".tar.gz\"); urls <- paste0(\"https://cran.r-project.org/src/contrib/\", c(\"\", paste0(\"Archive/\", p, \"/\")), f); if (!ok()) for (u in urls) if (attr(curlGetHeaders(u), \"status\") == 200) { install.packages(u, repos=NULL, type=\"source\"); break }; if (!ok()) { message(\"Failed to install \", p, \" \", v); quit(status=1) }'"
+}
+
 # Parse named arguments
 show_help() {
     echo "----- coble recipise help ----------"
@@ -503,7 +508,20 @@ while IFS= read -r line || [[ -n "$line" ]]; do
                         if [[ "$compile_val_lower" != "false" ]]; then
                             echo "[coble-recipise] Adding compile tools ($compile_val) to recipe." >&2
                             echo "# Language compile tools" >> "$RECIPE_FILE"
-                            echo "${CONDA_ALIAS} install -y --solver=${SOLVER} $UPDATE_CONDA -c conda-forge compilers" >>  "$RECIPE_FILE"
+                            gcc_platform=""
+                            case "$(uname -s)-$(uname -m)" in
+                                Linux-x86_64) gcc_platform="linux-64" ;;
+                                Linux-aarch64|Linux-arm64) gcc_platform="linux-aarch64" ;;
+                            esac
+                            if [[ "$compile_val_lower" != "true" && -n "$gcc_platform" ]]; then
+                                echo "${CONDA_ALIAS} install -y --solver=${SOLVER} $UPDATE_CONDA -c conda-forge 'gcc_$gcc_platform=$compile_val' 'gxx_$gcc_platform=$compile_val' 'gfortran_$gcc_platform=$compile_val' 'gcc=$compile_val' 'gxx=$compile_val' 'gfortran=$compile_val'" >> "$RECIPE_FILE"
+                            else
+                                if [[ "$compile_val_lower" != "true" ]]; then
+                                    echo "[coble-recipise] WARNING: compile: tools=$compile_val is a gcc version, which is only pinned on Linux. Installing the default compilers on this machine." >&2
+                                    echo "# gcc $compile_val is only pinned on Linux, using the default compilers" >> "$RECIPE_FILE"
+                                fi
+                                echo "${CONDA_ALIAS} install -y --solver=${SOLVER} $UPDATE_CONDA -c conda-forge compilers" >> "$RECIPE_FILE"
+                            fi
                         else
                             echo "[coble-recipise] Not adding compile tools to recipe." >&2
                         fi
@@ -632,15 +650,19 @@ while IFS= read -r line || [[ -n "$line" ]]; do
             fi
         elif [[  "$CURRENT_SECTION" == "conda:"* ]]; then
             if [[ "$src" != "" ]]; then
-                echo "$src::$pkg \\" >> "$RECIPE_FILE"
+                conda_spec="$src::$pkg"
             else
-                echo "$pkg \\" >> "$RECIPE_FILE"
+                conda_spec="$pkg"
             fi
+            # quote version ranges, or bash treats < and > as files
+            if [[ "$conda_spec" == *[\<\>\|\*]* && "$conda_spec" != *[\"\']* ]]; then
+                conda_spec="'$(echo "$conda_spec" | sed 's/[[:space:]]*$//')'"
+            fi
+            echo "$conda_spec \\" >> "$RECIPE_FILE"
         elif [[ "$CURRENT_SECTION" == "package-r:"* || "$CURRENT_SECTION" == "r-package:"* ]]; then
             if [[ -n "$ver" && ( -z "$src" || "$src" == "CRAN"* ) ]]; then
                 #echo "Rscript -e 'remotes::install_version(\"$pkg_only\", version=\"$ver\", repos=\"${CRAN_REPO}\", dependencies=$DEPS_R, upgrade=\"$UPDATE_R\", Ncpus=$NCPUS)'" >> "$RECIPE_FILE"
-                url=https://cran.r-project.org/src/contrib/Archive/${pkg_only}/${pkg_only}_${ver}.tar.gz
-                echo "Rscript -e 'install.packages(\"$url\", repos=NULL, type=\"source\")'" >> "$RECIPE_FILE"
+                pinned_cran_line "$pkg_only" "${ver//[[:space:]]/}" >> "$RECIPE_FILE"
             elif [[ "$src" == "r-forge"* ]]; then
                 echo "Rscript -e 'install.packages(\"${pkg_only}\", repos=\"https://R-Forge.R-project.org\", dependencies=$DEPS_R, Ncpus=$NCPUS)'" >> "$RECIPE_FILE"
             else

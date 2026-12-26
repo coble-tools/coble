@@ -25,7 +25,7 @@ conda env list
 You may need to change from `bioc-conda` to `bioc-package` when a new version of r comes out, and potentially solve some dependencies. Some of the packages will not pull in dependencies from others, so for example Biocmanager will need you to explicitly make some conda installs. R-Forge packages will not pull in cran.
 
 ## Missing compiler tools
-Most are installed if you set `compile: tools=true` and `compile: system=true` in a `flags:` section. Different versions of operating systems and code may have dependencies on old or newer compilers, so instead of `tools=true` you can specify a version, e.g. `compile: tools=13.3.0` (or `compile: version=13.3.0` to pin an exact compiler version rather than just installing the generic toolchain - see [anatomy](anatomy.md#flags)).
+Most are installed if you set `compile: tools=true` and `compile: system=true` in a `flags:` section. Different versions of operating systems and code may have dependencies on old or newer compilers, so instead of `tools=true` you can specify a version, e.g. `compile: tools=13.3.0`, which pins gcc on Linux (see [anatomy](anatomy.md#flags) for how this differs from `compile: version=`).
 
 For more bespoke compiler issues, you can use an environment variable in the flags, or set through bash, or explicitly set a more permissive compiler warning like:
 ```bash

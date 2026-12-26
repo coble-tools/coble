@@ -4,7 +4,7 @@
 #    docker build -f "$DOCKERFILE" \
 #    --build-arg RECIPE_CBL="$INPUT_RECIPE" \
 #    --build-arg BUILD_TAG="$ENV_NAME" \
-#    --build-arg GITHUB_PAT="$GITHUB_PAT" \
+#    --secret id=github_pat,env=GITHUB_PAT \
 #    --build-arg VAL_FILE="$VAL_FILE" \
 #    --build-arg UBUNTU_VERSION="$UBUNTU_VERSION" \
 #    --no-cache \
@@ -55,7 +55,6 @@ WORKDIR /app
 ARG BUILD_TAG=custom
 ARG RECIPE_CBL=""
 ARG SKIP_ERRORS=false
-ARG GITHUB_PAT=""
 ARG VAL_FILE=""
 ARG CODE_SOURCE="main"
 
@@ -63,7 +62,6 @@ ENV CONDA_VERBOSITY=2
 
 # Set environment variables
 ENV COBLE_VARIANT=${BUILD_TAG}
-ENV GITHUB_PAT=${GITHUB_PAT}
 ENV CODE_SOURCE=${CODE_SOURCE}
 LABEL org.opencontainers.image.version="${BUILD_TAG}" \
     org.opencontainers.image.title="coble-${BUILD_TAG}" \
@@ -132,7 +130,9 @@ COPY .coble-local-src-stage /app/.coble-local-src-stage
 # only - never used by the published community/CI builds), otherwise fresh from
 # GitHub at whatever ref CODE_SOURCE names ("main" resolves live, at this point,
 # to whatever main currently is; a specific SHA/tag/branch is used as given).
-RUN rm -rf /app/coble && \
+RUN --mount=type=secret,id=github_pat \
+    GITHUB_PAT="$(cat /run/secrets/github_pat 2>/dev/null || true)" && \
+    rm -rf /app/coble && \
     if [ "${CODE_SOURCE}" = "local" ]; then \
         echo "Using local COBLE source (debug/dev mode)..." && \
         cp -r /app/.coble-local-src-stage /app/coble; \
@@ -192,7 +192,10 @@ RUN MULTIARCH=$(dpkg-architecture -qDEB_HOST_MULTIARCH) && \
     ln -sf /usr/lib/$MULTIARCH /usr/lib/multiarch-lib
 
 
-RUN bash /app/coble/code/coble \
+# the token is only available while this step runs, it is not saved in the image
+RUN --mount=type=secret,id=github_pat \
+    export GITHUB_PAT="$(cat /run/secrets/github_pat 2>/dev/null || true)" && \
+    bash /app/coble/code/coble \
     build \
     --recipe /app/recipe/$BUILD_TAG.cbl \
     --validate /app/validate.sh \
@@ -221,9 +224,6 @@ RUN mkdir -p /.singularity.d/env && \
 RUN conda clean -afy && \
     rm -rf /opt/conda/pkgs/* && \
     rm -rf /root/.cache/pip/*
-
-# Clear the PAT after build for security
-ENV GITHUB_PAT=
 
 # Add a Message of the Day (MOTD)
 RUN echo '╔══════════════════════════════════════════════════════════════╗' > /etc/motd && \

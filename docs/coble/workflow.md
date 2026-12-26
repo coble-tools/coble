@@ -51,7 +51,7 @@ flowchart LR
 **Interim**  
 - **basic.sh** - the cbl transformed into a pure bash script that could be run instead  
 - **basic.delta** - the change in bash that will be run (for updates and resume)  
-- **basic.done** - each bash line that has  succesfull completed in the environment  
+- **basic_my-env.done** - each bash line that has successfully completed in the environment, one file per environment  
 - **basic.sh.bak** - backed up when new recipe created  
 **Logs and tracking**  
 - **basic.log** - each bash line cleans the log file so you can track the current stdout  

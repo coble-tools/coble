@@ -252,9 +252,9 @@ cat "$DOCKERFILE" >> "$LOCALDOCKERFILE"
     rm -rf "$STAGE_DIR"
     mkdir -p "$STAGE_DIR"
     if [[ "$CODE_SOURCE" == "local" ]]; then
-        COBLE_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-        echo "[coble-platform] --code-source local (debug/dev only): staging this checkout's coble source from $COBLE_ROOT"
-        cp -r "$COBLE_ROOT"/. "$STAGE_DIR"/
+        echo "[coble-platform] --code-source local (debug/dev only): staging only the coble scripts from $SCRIPT_DIR"
+        mkdir -p "$STAGE_DIR/code"
+        cp -r "$SCRIPT_DIR"/. "$STAGE_DIR/code"/
     fi
 
     # Same reasoning for --validate: it's optional, but Docker's COPY needs a
@@ -276,11 +276,17 @@ cat "$DOCKERFILE" >> "$LOCALDOCKERFILE"
     echo "  CODE_SOURCE=$CODE_SOURCE"
     echo "  SKIP_ERRORS=$SKIP_ERRORS"
     echo "  UBUNTU_VERSION=$UBUNTU"
+    # pass the token as a build secret so it is never stored in the image
+    export DOCKER_BUILDKIT=1
+    PAT_SECRET=()
+    if [[ -n "$GITHUB_PAT" ]]; then
+        PAT_SECRET=(--secret id=github_pat,env=GITHUB_PAT)
+    fi
     docker buildx build -f "$DOCKERFILE" \
     --platform "$PLATFORM" \
     --build-arg RECIPE_CBL="$INPUT_RECIPE" \
     --build-arg BUILD_TAG="$ENV_NAME" \
-    --build-arg GITHUB_PAT="$GITHUB_PAT" \
+    "${PAT_SECRET[@]}" \
     --build-arg VAL_FILE="$VAL_FILE" \
     --build-arg CODE_SOURCE="$CODE_SOURCE" \
     --build-arg SKIP_ERRORS="$SKIP_ERRORS" \

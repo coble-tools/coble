@@ -330,7 +330,7 @@ awk 'BEGIN {OFS="\t"}
   tail -n +2 "$TMP_SORTED1" | grep -E "^(conda|r-conda|bioc-conda)"
   # everything else
   tail -n +2 "$TMP_SORTED1" | grep -v -E "^(conda|r-conda|bioc-conda)"
-) | awk -F'\t' 'NR==1 {print; next} {split($2, p, "="); pkg=tolower(p[1]); if (!seen[pkg]++) print}' > "$TMP_SORTED"
+) | awk -F'\t' 'NR==1 {print; next} {split($2, p, "="); pkg=tolower(p[1]); family=($1 ~ /^(r-|bioc-)/) ? "r" : "other"; if (!seen[family, pkg]++) print}' > "$TMP_SORTED"
 
 # Loop through the TMP file and build a list variable with r-conda base and python and then echo the list out after
 R_BASE_VERSION=""
@@ -423,17 +423,17 @@ while IFS=$'\t' read -r manager pkg src path; do
 		header_skipped=true
 		continue
 	fi
-    # Deduplicate by pkgver (case-insensitive)
-	pkgver_key="$(echo "$pkg" | tr '[:upper:]' '[:lower:]')"
+    # Deduplicate by manager and pkgver (case-insensitive), as R and conda packages can share a name
+	pkgver_key="$(echo "$manager|$pkg" | tr '[:upper:]' '[:lower:]')"
 	case ":$seen_pkgver:" in
         *":$pkgver_key:"*) continue ;;  # skip duplicates
     esac
 	seen_pkgver="$seen_pkgver:$pkgver_key"
 	# Skip packages that are system-related, start with an underscore, are System/Manual, or start with python=
     if [[ "$pkg" == _* ]] || \
-		[[ "$pkg" =~ (windows|osx|darwin|unix|system) ]] || \
+		[[ "$manager" == "conda" && "${pkg%%=*}" =~ (^|[_-])(windows|osx|darwin|unix|system)([_-]|$) ]] || \
 		#[[ "$src" == *System/Manual* ]] || \
-		[[ "$pkg" == *base=* ]] || \
+		[[ "$pkg" == base=* ]] || \
 		[[ "$pkg" == python=* ]]; then
 			continue
 	fi
