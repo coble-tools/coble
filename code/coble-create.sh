@@ -139,6 +139,7 @@ RECIPE_DEP_FILE="${root_file}_dep.txt"
 CAPTURE_DATE=$(date '+%Y-%m-%d')
 CAPTURE_TIME=$(date '+%H:%M:%S %Z')
 CAPTURE_USER=$(whoami)
+COBLE_VERSION=$(bash "$(dirname "${BASH_SOURCE[0]}")/coble" --version | tail -1)
 echo "# Adding to env captured by $CAPTURE_USER on $CAPTURE_DATE at $CAPTURE_TIME" >> "$RECIPE_DONE_FILE"
 #echo "# Adding to env captured by $CAPTURE_USER on $CAPTURE_DATE at $CAPTURE_TIME" >> "$TIME_FILE"
 # Redirect stdout and stderr to log file
@@ -151,6 +152,7 @@ echo "[coble-create] Log file: $LOG_FILE"
 echo "[coble-create] Log file: $ERROR_FILE"
 
 # log time date user
+echo "[coble-create] Version: $COBLE_VERSION"
 echo "[coble-create] Started at $(date '+%Y-%m-%d %H:%M:%S')"
 echo "[coble-create] User: $(whoami)"
 echo ""
@@ -162,7 +164,7 @@ fi
 
 # Start the summary log
 echo "------------------------------------------------" >> "$TIME_FILE"
-echo "[coble-create] Summary log started by $CAPTURE_USER on $CAPTURE_DATE at $CAPTURE_TIME" >> "$TIME_FILE"
+echo "[coble-create] Summary log started by $CAPTURE_USER on $CAPTURE_DATE at $CAPTURE_TIME with $COBLE_VERSION" >> "$TIME_FILE"
 echo "------------------------------------------------" >> "$TIME_FILE"
 
 # Detect file type
@@ -198,6 +200,8 @@ run_line() {
     echo "[coble-create] CPU cores: $(command -v nproc >/dev/null && nproc || sysctl -n hw.ncpu)"
     echo "[coble-create] Disk usage:"
     df -h .
+    echo "[coble-create] iNode usage:"
+    df -i .
     echo "[coble-create] Memory usage:"
     if command -v free >/dev/null; then
         free -h

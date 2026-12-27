@@ -417,3 +417,10 @@ r-package:
 #  - utils=4.3.1
 ```
 </details>
+
+## 11) example_export_linux-64.cbl
+This is the export for one platform only, named after the conda platform of the environment, eg `linux-64`, `linux-aarch64` or `osx-arm64`. It is the same as the main export but each conda package also has its exact build, eg `bzip2=1.0.8=h4777abc_10@conda-forge`, and it includes the few conda packages that the main export leaves out. Use it to recreate the environment exactly on the same platform. It will not usually build on a different one.
+
+Pip and R packages that are not from conda have versions only, as they do not have conda builds.
+
+Both exports are also copied into the `coble-recipe` folder of the environment.

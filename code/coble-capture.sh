@@ -482,6 +482,50 @@ fi
 
 echo "[coble-export] Final aggregated package list at $AGGREGATE_TXT" >&2
 
+# Second export for this platform only, with the exact conda builds
+# The platform comes from the environment, as it can differ from the machine
+PLATFORM=$(cat "$CONDA_PREFIX"/conda-meta/*.json 2>/dev/null | sed -n 's/.*"subdir": *"\([^"]*\)".*/\1/p' | grep -v noarch | head -1)
+if [[ -z "$PLATFORM" ]]; then
+	PLATFORM=$(conda config --show subdir | awk '{print $2}')
+fi
+PLATFORM_TXT="${AGGREGATE_TXT%.cbl}_${PLATFORM}.cbl"
+
+# reads the conda list, then the export twice: to find which packages it left out, then to write
+awk -v platform="$PLATFORM" '
+	FNR == 1 { pass++ }
+	pass == 1 {
+		if ($0 !~ /^#/ && NF >= 4 && $0 !~ /pypi/) { names[++n] = $1; ver[$1] = $2; build[$1] = $3; chan[$1] = $4 }
+		next
+	}
+	/^[a-z-]+:$/ {
+		conda_section = ($0 == "languages:" || $0 == "conda:" || $0 == "r-conda:" || $0 == "bioc-conda:")
+		prefix = ($0 == "r-conda:") ? "r-" : ($0 == "bioc-conda:") ? "bioconductor-" : ""
+	}
+	{
+		name = ""
+		if (conda_section && /^  - /) {
+			name = substr($0, 5)
+			sub(/[=@].*/, "", name)
+		}
+		full = prefix name
+	}
+	pass == 2 { if (name != "") listed[full] = 1; next }
+	# every compiler package is listed here, so the flag would only add extra ones
+	/^  - compile: tools=/ { next }
+	/^# Captured by/ {
+		print
+		print "# Platform: " platform " - exact versions and builds, for this platform only"
+		next
+	}
+	name != "" && (full in build) { print "  - " name "=" ver[full] "=" build[full] "@" chan[full]; next }
+	{ print }
+	$0 == "conda:" && !added {
+		for (i = 1; i <= n; i++) if (!(names[i] in listed)) print "  - " names[i] "=" ver[names[i]] "=" build[names[i]] "@" chan[names[i]]
+		added = 1
+	}
+' "$TMP_CONDA_LIST_TXT" "$AGGREGATE_TXT" "$AGGREGATE_TXT" > "$PLATFORM_TXT"
+echo "[coble-export] Platform export with exact builds at $PLATFORM_TXT" >&2
+
 
 # Clean up temporary files
 if [[ $KEEP_LOGS -eq 0 ]]; then
@@ -501,4 +545,5 @@ echo "[coble-export] Export complete. Output written to $AGGREGATE_TXT" >&2
 
 echo "[coble-export] Copying capture file to $CONDA_PREFIX/coble-recipe/${base_name_noext}_export.cbl" >&2
 cp "$AGGREGATE_TXT" "$CONDA_PREFIX/coble-recipe/${ENV_NAME}_export.cbl"
+cp "$PLATFORM_TXT" "$CONDA_PREFIX/coble-recipe/${ENV_NAME}_export_${PLATFORM}.cbl"
 
