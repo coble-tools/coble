@@ -48,4 +48,6 @@ jobs:
           docker system prune -af --volumes || true
           docker builder prune -af || true
       - name: Run tests
+        env:
+          GITHUB_PAT: ${{ github.token }}
         run: pytest --cache-clear -v tests/github/publication

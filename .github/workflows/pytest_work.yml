@@ -59,6 +59,8 @@ jobs:
           python -m pip install pytest
           
       - name: Run tests for ${{ matrix.test-group }}
+        env:
+          GITHUB_PAT: ${{ github.token }}
         run: |
           echo "Running test: ${{ matrix.test-group }}"
           df -h
