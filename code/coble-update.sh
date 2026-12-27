@@ -29,7 +29,7 @@ done
 
 echo "[coble-update] ~~~ Already done recipe: $done_recipe ~~~ New recipe: $all_recipe ~~~" >&2
 
-# I want to go through the new-recipe and for every row, if it is not in the old recipe I want to execute it and add it to the end of the old recipe
+# I want to go through the new-recipe and for every command, if it is not in the old recipe I want to execute it and add it to the end of the old recipe
 base_name="${all_recipe##*/}"
 base_name_noext="${base_name%.*}"
 RESULTS_DIR="$(dirname "$all_recipe")"
@@ -51,43 +51,37 @@ if [[ ! -f "$done_recipe" ]]; then
     : > "$done_recipe"
 fi
 
+# join each multi-line command into one line, so whole commands are compared
+done_commands=$(awk '/^#/ || /^$/ {next} { if (sub(/\\$/, "")) printf "%s ", $0; else print }' "$done_recipe")
+
 line_over=()
-new=false
-while IFS= read -r line; do
+joined=""
+while IFS= read -r line || [[ -n "$line" ]]; do
     # Skip empty lines and comments
     if [[ -z "$line" || "$line" =~ ^# ]]; then
         continue
     fi
-    # Check if the line exists in the old recipe
     line_over+=("${line}")
-    if [[ "$line" == "conda activate"* ]]; then
-        echo "$line" >> "$update_recipe"
-    elif [[ "$line" == "conda deactivate"* ]]; then
-        echo "$line" >> "$update_recipe"
-    elif [[ "$line" == "conda env config"* ]]; then
-        echo "$line" >> "$update_recipe"
-    elif [[ "$line" == "export "* ]]; then
-        echo "$line" >> "$update_recipe"
-    elif [[ "$line" == "unset "* ]]; then
-        echo "$line" >> "$update_recipe"
-    elif [[ "$line" == "umask "* ]]; then
-        echo "$line" >> "$update_recipe"
-    elif [[ "$line" == "ln -sf"* ]]; then
-        echo "$line" >> "$update_recipe"
-    elif [[ "$line" == "conda config --env --set"* ]]; then
-        echo "$line" >> "$update_recipe"
-    elif ! grep -Fxq "$line" "$done_recipe"; then
-        new=true
+    if [[ "$line" == *\\ ]]; then
+        joined+="${line%\\} "
+        continue
     fi
+    joined+="$line"
 
-    if [[ "$line" != *\\ ]]; then
-        if [[ $new == true ]]; then
+    case "$joined" in
+        # these set up the session so they always run
+        "conda activate"*|"conda deactivate"*|"conda env config"*|"conda config --env --set"*|"export "*|"unset "*|"umask "*|"ln -sf"*)
             print_array "${line_over[@]}" "$update_recipe"
-            echo "" >> "$update_recipe"
-        fi
-        line_over=()
-        new=false
-    fi
+            ;;
+        *)
+            if ! grep -Fxq -- "$joined" <<< "$done_commands"; then
+                print_array "${line_over[@]}" "$update_recipe"
+                echo "" >> "$update_recipe"
+            fi
+            ;;
+    esac
+    line_over=()
+    joined=""
 done < "$all_recipe"
 
 # if update recipe only contains an activate line then empty it

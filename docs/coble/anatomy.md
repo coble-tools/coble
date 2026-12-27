@@ -83,6 +83,9 @@ Each section starts with a header indicating the package manager or type of inst
 - `r-url:` - for packages installed from any archive url (e.g., tar.gz, zip)  
 
 Note that for r-conda and bioc-conda are just a way of prepending the name with "r-" or "bioconductor-". This however is useful if trying out different package managers, it means not having to edit the package names.  
+
+Blank lines and comments are allowed inside a section, which only ends at the next header. `COBLE` prints a warning when there is a blank line between packages in a conda section, in case a header has been deleted by accident.  
+
 Examples for these inputs:
 ```yaml
 conda:

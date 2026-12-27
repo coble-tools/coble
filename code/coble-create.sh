@@ -38,7 +38,6 @@ OUTDIR="."
 EXIT_ON_ERROR=1
 DRY_RUN=false
 SKIPPED_COUNT=0
-DONE_LINES=0
 
 show_help() {
     echo "Usage: $0  --env NEW_ENV --recipe-bash RECIPE_FILE"
@@ -186,6 +185,7 @@ echo "[coble-create] Executing recipe script: $RECIPE_FILE"
 total_lines=$(wc -l < "$RECIPE_FILE")
 current_line=0
 buffer=""
+command_lines=""
 BEGIN_TIME=$(date +%s)
 
 # function to run error checking after each command#
@@ -223,12 +223,11 @@ run_line() {
     "$script_dir/coble-errors.sh" "$LOG_FILE" "$ERROR_FILE" "$TIME_FILE"
     err_code=$?
     if [[ $cmd_status -eq 0 && $err_code -eq 0 ]]; then
+        # only record a command once it has succeeded
+        printf '%s' "$command_lines" >> "$RECIPE_DONE_FILE"
         echo "[coble-create] End time: $(date '+%Y-%m-%d %H:%M:%S')" >> "$TIME_FILE"
         echo "[coble-create] Duration: ${DURATION}s" >> "$TIME_FILE"
     else
-        # the last command failed so remove all of its lines from the done file
-        head -n "$DONE_LINES" "$RECIPE_DONE_FILE" > "$RECIPE_DONE_FILE.tmp" && mv "$RECIPE_DONE_FILE.tmp" "$RECIPE_DONE_FILE"
-        echo "# Removed failed command due to error" >> "$RECIPE_DONE_FILE"
         # without the environment, later installs would go into the wrong one, so never skip these
         env_setup=false
         if [[ $cmd_status -ne 0 && "$buffer" =~ ^[[:space:]]*(conda|mamba|micromamba)[[:space:]]+(create|activate) ]]; then
@@ -263,10 +262,6 @@ run_line() {
 while IFS= read -r line || [[ -n "$line" ]]; do
     # Copy the last log file to LOG_FILE_date and start a new one
     # but only if it has more than 10 lines
-    if [[ -z "$buffer" ]]; then
-        DONE_LINES=$(wc -l < "$RECIPE_DONE_FILE")
-    fi
-    echo "$line" >> "$RECIPE_DONE_FILE"
     line_count=$(wc -l < "$LOG_FILE")
     if [[ $line_count -gt 3 ]]; then
         if [[ $KEEP_LOGS -eq 1 ]]; then
@@ -291,6 +286,7 @@ while IFS= read -r line || [[ -n "$line" ]]; do
     if [[ -z "$line" || "$line" == \#* ]]; then
         continue
     fi
+    command_lines+="$line"$'\n'
     # If line ends with backslash, strip it and keep accumulating
     if [[ $line == *\\ ]]; then
       buffer+="${line%\\} "
@@ -302,6 +298,7 @@ while IFS= read -r line || [[ -n "$line" ]]; do
     run_line "$buffer"
     # Reset buffer for the next command
     buffer=""
+    command_lines=""
 done < "$RECIPE_FILE"
 # It needs to recognise if it has a final command to run without a newline
 if [[ -n "$buffer" ]]; then

@@ -244,9 +244,9 @@ while IFS= read -r line; do
         CURRENT_SECTION="languages"
     elif [[ "$line" == "channels:"* ]]; then
         CURRENT_SECTION="channels"
-    elif [[ -z "$line" ]]; then
-        CURRENT_SECTION=""
-    elif [[ "$line" =~ ^([a-zA-Z0-9_-]+):$ ]]; then
+    elif [[ -z "$line" || "$line" == \#* ]]; then
+        continue
+    elif [[ "$line" != "-"* ]]; then
         CURRENT_SECTION=""
     elif [[ "$CURRENT_SECTION" == "languages" && "$line" == "-"* ]]; then
         if [[ "$line" == *"r-"* ]]; then
@@ -296,10 +296,10 @@ while IFS= read -r line; do
     line="$(echo -e "${line}" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
     if [[ "$line" == "channels:"* ]]; then
         CURRENT_SECTION="channels"
-    elif [[ -z "$line" ]]; then
-        CURRENT_SECTION=""
-    # any line with a : at start is a new section
-    elif [[ "$line" =~ ^([a-zA-Z0-9_-]+):$ ]]; then
+    elif [[ -z "$line" || "$line" == \#* ]]; then
+        continue
+    # anything that is not a list item ends the section
+    elif [[ "$line" != "-"* ]]; then
         CURRENT_SECTION=""
     elif [[ "$CURRENT_SECTION" == "channels" && "$line" == "-"* ]]; then
         # remove trailing and leading white space
@@ -314,6 +314,8 @@ echo "COBLE env creation commencing - see $RECIPE_FILE." >&2
 echo "" >> "$RECIPE_FILE"
 echo "# INSTALL SECTION FOR CONDA" >> "$RECIPE_FILE"
 CURRENT_SECTION=""
+gap=false
+last_pkg=""
 while IFS= read -r line || [[ -n "$line" ]]; do
     # Trim leading/trailing whitespace
     line="$(echo -e "${line}" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
@@ -340,6 +342,11 @@ while IFS= read -r line || [[ -n "$line" ]]; do
         CURRENT_SECTION="$line"
         # remove a trailing \ if needed
         remove_trailing_backslash "$RECIPE_FILE"
+        if [[ "$gap" == true ]]; then
+            echo "" >> "$RECIPE_FILE"
+        fi
+        gap=false
+        last_pkg=""
         if [[ "$line" != "channels:" ]]; then
           echo "# $line" >> "$RECIPE_FILE"
         fi
@@ -371,6 +378,15 @@ while IFS= read -r line || [[ -n "$line" ]]; do
 
         IFS='@' read -r pkg src path <<< "$pkg_entry"
         IFS='=' read -r pkg_only ver <<< "$pkg"
+
+        # a gap in a conda section is allowed, but could mean a header was deleted
+        if [[ "$CURRENT_SECTION" == *conda*:* ]]; then
+            if [[ "$gap" == true && -n "$last_pkg" ]]; then
+                echo "[coble-recipise] WARNING: blank line between '$last_pkg' and '$pkg_only' in ${CURRENT_SECTION%%:*}: - treating them as the same section. If a header is missing above '$pkg_only', please add it." >&2
+            fi
+            gap=false
+            last_pkg="$pkg_only"
+        fi
 
         # For flags, parse directive and value from 'directive = value' format
         if [[ "$CURRENT_SECTION" == "channels:"* ]]; then
@@ -734,6 +750,9 @@ while IFS= read -r line || [[ -n "$line" ]]; do
             # mark with ^ to show, once flushed, it belongs to the block above
             comment_gather+="#^${line:1}"$'\n'
         # if line is a space we preserve it
+        # except in a conda section, where it would split the install command
+        elif [[ -z "$line" && "$CURRENT_SECTION" == *conda*:* ]]; then
+            gap=true
         elif [[ -z "$line" ]]; then
             remove_trailing_backslash "$RECIPE_FILE"
             echo "" >> "$RECIPE_FILE"
