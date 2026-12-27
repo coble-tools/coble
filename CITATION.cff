@@ -10,6 +10,6 @@ authors:
 message: "If you use this software, please cite it using these metadata."
 type: software
 date-released: 2026-04-20
-version: 0.2.13
+version: 0.2.14
 license: GPL-3.0-or-later
 repository-code: "https://github.com/coble-tools/coble"
