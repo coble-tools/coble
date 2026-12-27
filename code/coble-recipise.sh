@@ -637,6 +637,10 @@ while IFS= read -r line || [[ -n "$line" ]]; do
                     echo "${CONDA_ALIAS} install -y --solver=${SOLVER} ${DEPS_CONDA} -c $src '$pkg'" >> "$RECIPE_FILE"
                     echo "${CONDA_ALIAS} install -y --solver=${SOLVER} ${DEPS_CONDA} r-remotes r-biocmanager r-renv" >> "$RECIPE_FILE"
                 fi
+                if [[ "$src" != "source" ]]; then
+                    # R edits this file, which is shared with the conda package cache, so give the environment its own copy
+                    echo "cp \${CONDA_PREFIX}/lib/R/doc/html/packages.html \${CONDA_PREFIX}/packages.tmp && mv \${CONDA_PREFIX}/packages.tmp \${CONDA_PREFIX}/lib/R/doc/html/packages.html || true" >> "$RECIPE_FILE"
+                fi
             elif [[ "$pkg_only" == "python" ]]; then
                 if [[ "$src" == "" ]]; then
                     echo "${CONDA_ALIAS} install -y --solver=${SOLVER} ${DEPS_CONDA} '$pkg'">> "$RECIPE_FILE"
@@ -671,7 +675,7 @@ while IFS= read -r line || [[ -n "$line" ]]; do
             fi
             echo "$conda_spec \\" >> "$RECIPE_FILE"
         elif [[ "$CURRENT_SECTION" == "package-r:"* || "$CURRENT_SECTION" == "r-package:"* ]]; then
-            if [[ -n "$ver" && ( -z "$src" || "$src" == "CRAN"* ) ]]; then
+            if [[ -n "$ver" && ( -z "$src" || "$src" == "CRAN"* || "$src" == "RSPM"* ) ]]; then
                 # finds current and archived versions, and fails if there is no such version
                 echo "Rscript -e 'remotes::install_version(\"$pkg_only\", version=\"${ver//[[:space:]]/}\", repos=\"https://cran.r-project.org\", dependencies=FALSE, upgrade=\"never\")'" >> "$RECIPE_FILE"
             elif [[ "$src" == "r-forge"* ]]; then
@@ -684,7 +688,8 @@ while IFS= read -r line || [[ -n "$line" ]]; do
             echo "Rscript -e 'remotes::install_version(\"$pkg_only\", version=\"$ver\", repos=\"${CRAN_REPO}\", dependencies=$DEPS_R, upgrade=\"$UPDATE_R\", Ncpus=$NCPUS)'" >> "$RECIPE_FILE"
 
         elif [[ "$CURRENT_SECTION" == "r-github:"* || "$CURRENT_SECTION" == "github-r:"* ]]; then
-            if [[ -n "$src" ]]; then
+            # after the @ a full commit hash is a commit, anything else is a subfolder
+            if [[ -n "$src" && ! "$src" =~ ^[0-9a-f]{40}$ ]]; then
                 echo "Rscript -e 'remotes::install_github(\"$pkg_only\", dependencies=$DEPS_R, upgrade=\"$UPDATE_R\", subdir=\"$src\", Ncpus=$NCPUS)'" >> "$RECIPE_FILE"
             else
                 echo "Rscript -e 'remotes::install_github(\"$pkg_entry\", dependencies=$DEPS_R, upgrade=\"$UPDATE_R\", Ncpus=$NCPUS)'" >> "$RECIPE_FILE"
@@ -697,7 +702,14 @@ while IFS= read -r line || [[ -n "$line" ]]; do
             fi
 
         elif [[ "$CURRENT_SECTION" == "package-bioc:"* || "$CURRENT_SECTION" == "bioc-package:"* ]]; then
-            echo "Rscript -e 'BiocManager::install(\"${pkg_only}\", dependencies=$DEPS_R, Ncpus=$NCPUS)'" >> "$RECIPE_FILE"
+            if [[ -n "$ver" && "$pkg_only" == "BiocVersion" ]]; then
+                # sets the Bioconductor release, eg 3.20 from 3.20.0
+                echo "Rscript -e 'BiocManager::install(version=\"$(echo "${ver//[[:space:]]/}" | cut -d. -f1,2)\", ask=FALSE, update=FALSE)'" >> "$RECIPE_FILE"
+            elif [[ -n "$ver" ]]; then
+                echo "Rscript -e 'remotes::install_version(\"$pkg_only\", version=\"${ver//[[:space:]]/}\", repos=BiocManager::repositories(), dependencies=FALSE, upgrade=\"never\")'" >> "$RECIPE_FILE"
+            else
+                echo "Rscript -e 'BiocManager::install(\"${pkg_only}\", dependencies=$DEPS_R, Ncpus=$NCPUS)'" >> "$RECIPE_FILE"
+            fi
         elif [[ "$CURRENT_SECTION" == "pip:"* ]]; then
             pip_pkg="$pkg"
             # If the package name contains 'https' and does not start with 'git', prepend 'git+'

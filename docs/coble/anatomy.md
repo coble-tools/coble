@@ -77,9 +77,9 @@ Each section starts with a header indicating the package manager or type of inst
 - `r-conda:` - for R packages installed via conda  
 - `r-package:` - for R packages installed via R's install.packages(). Note if a version is specified it automatically uses `remotes::install_version` rather than `install.packages`  
 - `bioc-conda:` - for Bioconductor packages installed via conda  
-- `bioc-package:` - for Bioconductor packages installed via BiocManager  
+- `bioc-package:` - for Bioconductor packages installed via BiocManager. A version, eg `limma=3.60.6`, must be the current one in the Bioconductor release, and is installed without its dependencies. Put `BiocVersion=3.19.1` first to choose the release  
 - `pip:` - for python packages installed via pip  
-- `r-github:` - for r packages installed from GitHub repositories  
+- `r-github:` - for r packages installed from GitHub repositories, eg `owner/repo` or `owner/repo/subfolder`. Add `@` and the full 40 character commit hash to pin it. Anything else after the `@` is taken as a subfolder  
 - `r-url:` - for packages installed from any archive url (e.g., tar.gz, zip)  
 
 Note that for r-conda and bioc-conda are just a way of prepending the name with "r-" or "bioconductor-". This however is useful if trying out different package managers, it means not having to edit the package names.  

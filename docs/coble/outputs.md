@@ -423,4 +423,6 @@ This is the export for one platform only, named after the conda platform of the 
 
 Pip and R packages that are not from conda have versions only, as they do not have conda builds.
 
+Packages from GitHub are pinned to the commit that was installed, and `r-url:` packages keep their address. The `bash:` steps of the original recipe are listed as comments at the end of both exports, as they are not run when rebuilding from an export.
+
 Both exports are also copied into the `coble-recipe` folder of the environment.

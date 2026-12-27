@@ -41,6 +41,8 @@ error_patterns=(
     "* removing"
     "had non-zero exit status"
     "download of package"
+    # install_url reports success when the download fails
+    "Error in utils::download.file"
     #"fatal"
     "EnvironmentNotWritableError"
     "Rscript: command not found"

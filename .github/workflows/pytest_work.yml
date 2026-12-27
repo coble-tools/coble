@@ -16,6 +16,7 @@ jobs:
           - set1_basic
           - set1_circle  
           - set1_circle_platform
+          - set1_export_sources
           - set1_docker
           - set2_small
           - set3_conda

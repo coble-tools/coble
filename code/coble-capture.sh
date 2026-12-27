@@ -28,6 +28,7 @@ ENV_INPUT=""
 RESULTS_DIR=""
 KEEP_LOGS=0
 AGGREGATE_TXT=""
+SOURCE_RECIPE=""
 HAS_R=0
 DRY_RUN=false
 
@@ -35,6 +36,7 @@ show_help() {
 	echo "Usage: $0 --export <recipe_file> [--env ENV]"
 	echo "  --export  RECIPE   Specify output recipe file (optional, default: ./coble-reciped-reproduce.sh)"
 	echo "  --env     ENV      Specify conda environment name or prefix (optional, default is current activated environment)"
+	echo "  --recipe  CBL      Specify the original recipe, to list its bash steps (optional, default is the copy in the environment)"
     echo "  --debug            Keep interim logs for debugging (optional)"
 	echo "  --dry-run          Show the commands that would be run without executing them"
     echo "  -h,--help          Show this help message and exit"
@@ -55,6 +57,10 @@ while [[ $# -gt 0 ]]; do
 			;;
         --export)
 			AGGREGATE_TXT="$2"
+			shift; shift
+			;;
+		--recipe)
+			SOURCE_RECIPE="$2"
 			shift; shift
 			;;
 		--debug)
@@ -211,17 +217,29 @@ if [ -f "$TMP_R_PACKAGES_TXT" ]; then # && [ $HAS_R -eq 1 ]; then
 			header_skipped=true
 			continue
 		fi
-        if [[ "$line" == *github* ]]; then
+		remote_type=$(echo -e "$line" | cut -f4)
+		remote_url=$(echo -e "$line" | cut -f10)
+        if [[ "$remote_type" == "github" ]]; then
 			# Extract fields for install_github reproducibility
 			pkg=$(echo -e "$line" | cut -f1)
 			ver=$(echo -e "$line" | cut -f2)
 			user=$(echo -e "$line" | cut -f6)
 			repo=$(echo -e "$line" | cut -f5)
 			sha=$(echo -e "$line" | cut -f8)
-			# Compose path as username/repo/sha
-			path="$user/$repo/$sha"
+			subdir=$(echo -e "$line" | cut -f9)
+			# Compose path as username/repo/subdir@sha
+			path="$user/$repo"
+			if [[ -n "$subdir" && "$subdir" != "NA" ]]; then
+				path="$path/$subdir"
+			fi
+			path="$path@$sha"
 			pkgver="$pkg=$ver"
 			echo -e "r-github\t$pkgver\tgithub\t$path" >> "$TMP_AGGREGATE"
+		# pinned CRAN and Bioconductor versions also have a url, but it moves when a new version is released
+		elif [[ "$remote_type" == "url" && "$remote_url" != *cran*/src/contrib/* && "$remote_url" != *bioconductor*/src/contrib/* ]]; then
+			pkg=$(echo -e "$line" | cut -f1)
+			ver=$(echo -e "$line" | cut -f2)
+			echo -e "r-url\t$pkg=$ver\turl\t$remote_url" >> "$TMP_AGGREGATE"
 		elif [[ "$line" == *Bioconductor* ]]; then
             # Bioconductor packages
             pkg=$(echo -e "$line" | cut -f1)
@@ -240,6 +258,9 @@ if [ -f "$TMP_R_PACKAGES_TXT" ]; then # && [ $HAS_R -eq 1 ]; then
 			[[ "$ver" == "NA" ]] && ver=""
 			[[ "$src" == "NA" ]] && src=""
 			[[ "$path" == "NA" ]] && path=""
+			# RSPM is a CRAN mirror, and coble writes r-forge in lower case
+			[[ "$src" == "RSPM" ]] && src="CRAN"
+			[[ "$src" == "R-Forge" ]] && src="r-forge" && path=""
 			pkgver="$pkg=$ver"
 			echo -e "r-package\t$pkgver\t$src\t$path" >> "$TMP_AGGREGATE"
 		fi
@@ -263,7 +284,7 @@ if [ -f "$TMP_PIP_FREEZE_TXT" ]; then
 			pkg=$(echo "$line" | cut -d' ' -f1)
 			src=$(echo "$line" | cut -d'@' -f2- | xargs)
 			path="$src"
-			if [[ "$src" == *git* ]]; then
+			if [[ "$src" == git+* ]]; then
 				ver="0"
 				vcs_host="github"
 				if [[ "$src" == *gitlab* ]]; then
@@ -280,12 +301,9 @@ if [ -f "$TMP_PIP_FREEZE_TXT" ]; then
 				else
 					pkgver="$pkg=$ver"
 				fi
-				path_branch_or_commit="$src"
-				echo -e "pip\t$path\t$path_branch_or_commit\t" >> "$TMP_AGGREGATE"
+				echo -e "pip\t$path\tpip\t" >> "$TMP_AGGREGATE"
 			else
-				ver=""
-				pkgver="$pkg=$ver"
-				echo -e "pip\t$pkgver\t$src\t$path" >> "$TMP_AGGREGATE"
+				echo -e "pip\t$pkg @ $src\tpip\t" >> "$TMP_AGGREGATE"
 			fi
 		else
 			pkg=$(echo "$line" | cut -d'=' -f1)
@@ -305,6 +323,7 @@ echo "[coble-export] Interim aggregated package list at $TMP_AGGREGATE"
 # Sort to a new tmp file, do not overwrite input
 # I want to sort with a specific order to the managers: conda, r-conda, bioc-conda, r-github, r-package, bioc-package, pip
 # To do this, I will add a prefix number to each manager for sorting, then remove it after sorting
+# The packages installed by R keep the order they came in, as that is their dependency order
 awk 'BEGIN {OFS="\t"}
     {
         prefix = "";
@@ -312,12 +331,10 @@ awk 'BEGIN {OFS="\t"}
         if ($1 == "conda") prefix = "2_";
         else if ($1 == "r-conda") prefix = "3_";
         else if ($1 == "bioc-conda") prefix = "4_";
-        else if ($1 == "r-package") prefix = "5_";
-        else if ($1 == "bioc-package") prefix = "6_";
-        else if ($1 == "r-github") prefix = "7_";
+        else if ($1 == "r-package" || $1 == "bioc-package" || $1 == "r-github" || $1 == "r-url") prefix = sprintf("5_%06d_", NR);
         else if ($1 == "pip") prefix = "8_";
         print prefix $0;
-    }' "$TMP_AGGREGATE" | sort -k1,1 -k2,2 | sed 's/^[0-9]_//' > "$TMP_SORTED1"
+    }' "$TMP_AGGREGATE" | sort -k1,1 -k2,2 | sed -E 's/^[0-9]_([0-9]{6}_)?//' > "$TMP_SORTED1"
 
 #(head -1 "$TMP_SORTED1"; tail -n +2 "$TMP_SORTED1" | grep "^conda\s" | grep -E "(icu|zlib|gcc|gxx|binutils|libc|libgcc|libstdcxx)"; tail -n +2 "$TMP_SORTED1" | grep -v -E "^conda\s.*(icu|zlib|gcc|gxx|binutils|libc|libgcc|libstdcxx)") > "$TMP_SORTED"
 
@@ -462,6 +479,8 @@ while IFS=$'\t' read -r manager pkg src path; do
 	outline=""
     if [[ "$src" == "pypi" || "$src" == "CRAN" || "$src" == "Bioconductor" || "$src" == "pip" ]]; then
 		echo -e "  - $pkg" >> "$AGGREGATE_TXT"
+	elif [[ "$manager" == "r-github" || "$manager" == "r-url" ]]; then
+		echo -e "  - $path" >> "$AGGREGATE_TXT"
 	elif [[ -n "$path" ]]; then
 		echo -e "  - $pkg@$src@$path" >> "$AGGREGATE_TXT"
 	elif [[ "$src" == *"System/Manual"* ]]; then
@@ -475,9 +494,25 @@ done < "$TMP_SORTED"
 if [[ ${#my_find_list[@]} -gt 0 ]]; then
     echo "" >> "$AGGREGATE_TXT"
     echo "# r-package(unknown source):" >> "$AGGREGATE_TXT"
-    for pkg in "${my_find_list[@]}"; do
-        echo "#  - $pkg" >> "$AGGREGATE_TXT"
-    done
+    printf '#  - %s\n' "${my_find_list[@]}" | sort >> "$AGGREGATE_TXT"
+fi
+
+# List the bash steps of the original recipe as comments, as an export cannot reproduce them
+if [[ -z "$SOURCE_RECIPE" ]]; then
+	SOURCE_RECIPE=$(ls -t "$CONDA_PREFIX"/coble-recipe/*.cbl 2>/dev/null | grep -v "/${ENV_NAME}_export" | head -1)
+fi
+if [[ -f "$SOURCE_RECIPE" ]]; then
+	bash_steps=$(awk '
+		{ sub(/^[ \t]+/, ""); sub(/[ \t\r]+$/, "") }
+		/^bash:/ { in_bash = 1; next }
+		/^(coble|channels|flags|languages|conda|conda-r|r-conda|conda-bioc|bioc-conda|r-package|package-r|bioc-package|package-bioc|r-github|r-url|pip|find|validate|comments):/ { in_bash = 0 }
+		in_bash { sub(/^- /, ""); if ($0 != "" && $0 !~ /^#/) print "#  - " $0 }
+	' "$SOURCE_RECIPE")
+	if [[ -n "$bash_steps" ]]; then
+		echo "" >> "$AGGREGATE_TXT"
+		echo "# bash steps in the original recipe, NOT run by this export:" >> "$AGGREGATE_TXT"
+		echo "$bash_steps" >> "$AGGREGATE_TXT"
+	fi
 fi
 
 echo "[coble-export] Final aggregated package list at $AGGREGATE_TXT" >&2

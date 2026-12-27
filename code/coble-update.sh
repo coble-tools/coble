@@ -69,8 +69,8 @@ while IFS= read -r line || [[ -n "$line" ]]; do
     joined+="$line"
 
     case "$joined" in
-        # these set up the session so they always run
-        "conda activate"*|"conda deactivate"*|"conda env config"*|"conda config --env --set"*|"export "*|"unset "*|"umask "*|"ln -sf"*)
+        # these set up the session, or refresh the copy of the recipe, so they always run
+        "conda activate"*|"conda deactivate"*|"conda env config"*|"conda config --env --set"*|"export "*|"unset "*|"umask "*|"ln -sf"*|"cp "*"/coble-recipe")
             print_array "${line_over[@]}" "$update_recipe"
             ;;
         *)
