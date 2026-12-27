@@ -58,11 +58,6 @@ remove_trailing_backslash() {
     fi
 }
 
-# Pinned CRAN version: the current version is in src/contrib, older ones are in Archive
-pinned_cran_line() {
-    echo "Rscript -e 'p <- \"$1\"; v <- \"$2\"; ok <- function() p %in% rownames(installed.packages()) && packageVersion(p) == v; f <- paste0(p, \"_\", v, \".tar.gz\"); urls <- paste0(\"https://cran.r-project.org/src/contrib/\", c(\"\", paste0(\"Archive/\", p, \"/\")), f); if (!ok()) for (u in urls) if (attr(curlGetHeaders(u), \"status\") == 200) { install.packages(u, repos=NULL, type=\"source\"); break }; if (!ok()) { message(\"Failed to install \", p, \" \", v); quit(status=1) }'"
-}
-
 # Parse named arguments
 show_help() {
     echo "----- coble recipise help ----------"
@@ -677,8 +672,8 @@ while IFS= read -r line || [[ -n "$line" ]]; do
             echo "$conda_spec \\" >> "$RECIPE_FILE"
         elif [[ "$CURRENT_SECTION" == "package-r:"* || "$CURRENT_SECTION" == "r-package:"* ]]; then
             if [[ -n "$ver" && ( -z "$src" || "$src" == "CRAN"* ) ]]; then
-                #echo "Rscript -e 'remotes::install_version(\"$pkg_only\", version=\"$ver\", repos=\"${CRAN_REPO}\", dependencies=$DEPS_R, upgrade=\"$UPDATE_R\", Ncpus=$NCPUS)'" >> "$RECIPE_FILE"
-                pinned_cran_line "$pkg_only" "${ver//[[:space:]]/}" >> "$RECIPE_FILE"
+                # finds current and archived versions, and fails if there is no such version
+                echo "Rscript -e 'remotes::install_version(\"$pkg_only\", version=\"${ver//[[:space:]]/}\", repos=\"https://cran.r-project.org\", dependencies=FALSE, upgrade=\"never\")'" >> "$RECIPE_FILE"
             elif [[ "$src" == "r-forge"* ]]; then
                 echo "Rscript -e 'install.packages(\"${pkg_only}\", repos=\"https://R-Forge.R-project.org\", dependencies=$DEPS_R, Ncpus=$NCPUS)'" >> "$RECIPE_FILE"
             else
