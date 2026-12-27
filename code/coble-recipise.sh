@@ -468,13 +468,13 @@ while IFS= read -r line || [[ -n "$line" ]]; do
                 CONDA_ALIAS="$value"
             elif [[ "${directive_lower}" == "cran-repo" ]]; then
                 if [[ "$R_INSTALLED" != true ]]; then
-                    echo "[coble-recipise] cran-repo sets its CRAN mirror via a direct Rscript call, but R hasn't been installed yet at this point in the recipe - move this 'flags: - cran-repo: ...' line to after 'languages:' (a separate flags: block is fine) and then resume." >&2
+                    echo "[coble-recipise] cran-repo sets the CRAN mirror in R's own settings, but R hasn't been installed yet at this point in the recipe - move this 'flags: - cran-repo: ...' line to after 'languages:' (a separate flags: block is fine) and then resume." >&2
                     echo "N"
                     exit 1
                 fi
                 echo "# Flag: Directive: $directive, Value: $value_lower" >> "$RECIPE_FILE"
                 CRAN_REPO="$value"
-                echo "Rscript -e 'options(repos=c(CRAN=\"$CRAN_REPO\"))'" >>  "$RECIPE_FILE"
+                echo "echo 'options(repos=c(CRAN=\"$CRAN_REPO\"))' >> \${CONDA_PREFIX}/lib/R/etc/Rprofile.site" >> "$RECIPE_FILE"
             elif [[ "${directive_lower}" == "ncpus" ]]; then
                 echo "# Flag: Directive: $directive, Value: $value_lower" >> "$RECIPE_FILE"
                 NCPUS="$value"

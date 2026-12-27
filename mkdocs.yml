@@ -68,7 +68,7 @@ nav:
     - Recipe-anatomy: coble/anatomy.md
     - Outputs-anatomy: coble/outputs.md
     - Finding-packages: coble/finding.md
-    #- Workflow: coble/workflow.md
+    - Workflow: coble/workflow.md
     - Libraries: coble/libraries.md
     - hpc-clusters: coble/hpc.md
     - Troubleshooting: coble/troubleshooting.md

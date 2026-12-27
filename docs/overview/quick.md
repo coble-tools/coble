@@ -11,6 +11,8 @@ coble build --recipe my-recipe.cbl --env codex
 # Or for a conda or singularity environment
 coble build --recipe my-recipe.cbl --env codex --containers docker,singularity
 ```
+For a large environment that could take hours, see [building a large environment](../coble/workflow.md#building-a-large-environment).  
+
 
 ### To use environments
 #### Conda

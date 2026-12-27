@@ -1,6 +1,6 @@
 # Conda Error Troubleshooting
 
-Errors plague the building of conda environments. The default behaviour of `COBLE` is to exit immediately on an error and give the opportunity to fix it. Additionally `COBLE` has built in by default build tools that are commonly the cause of compiler errors.
+Errors plague the building of conda environments. The default behaviour of `COBLE` is to exit immediately on an error and give the opportunity to fix it. For a large environment it can be quicker to skip the errors first and then fix them one at a time, see [building a large environment](workflow.md#building-a-large-environment). Additionally `COBLE` has built in by default build tools that are commonly the cause of compiler errors.
 
 Generally it is best to install with conda if possible, and then install.packages/BiocManager/pip if not. However note that when moving up to a new version of R the packages may not have been created for conda so you then need to fall back to the native R. This may mean that to keep a recipe consistent fort some of the installs you may want to make it native R instead of conda. Or, change the blocks as needed, which is why `r-conda` and `bioc-conda` have been given as directives tio avoid name changes when maving package managers.
 

@@ -44,6 +44,46 @@ flowchart LR
 
 ---
 
+## Building a large environment
+
+A large environment can take hours, and some packages will probably fail the first time. This sequence gets most of it installed unattended, then fixes the rest one problem at a time.
+
+### 1. First pass: skip errors
+Run it as a job on the HPC, in a new environment, with `--skip-errors`. It installs everything it can and carries on past anything that fails.
+```bash
+sbatch -o pass1.out -e pass1.err --time 12:00:00 -c 8 --wrap \
+"coble build --recipe my-recipe.cbl --env my-env --skip-errors"
+```
+To start an existing environment again, add `--rebuild`. **This deletes the environment first**, so use a new name if anyone else is using it.
+
+When it finishes, list what failed:
+```bash
+grep "Skipping failed command" pass1.err
+```
+
+### 2. Fix the errors: interactively
+Run the same command without `--skip-errors` or `--rebuild`:
+```bash
+coble build --recipe my-recipe.cbl --env my-env
+```
+Commands that have already worked are not run again, so it goes straight to the first problem and stops there. Fix the recipe and run it again, until it completes.
+
+If you change a command that has already worked, the new version is run too, but the old one is not undone.
+
+### 3. Final check: a clean build
+Build the finished recipe under a new name, without `--skip-errors`:
+```bash
+sbatch -o final.out -e final.err --time 12:00:00 -c 8 --wrap \
+"coble build --recipe my-recipe.cbl --env my-env-check"
+```
+This matters because the packages fixed in step 2 were installed after everything else, not in the order of the recipe. The environment may work even though the recipe would not build it from the start. When this build completes, you know the recipe is reproducible.
+
+### Before you start
+- Check there is enough space and that you are not near a limit on the number of files, as conda environments have a lot of small files. `df -h` and `df -i` show the disk, but your own quota may be lower.
+- Use an up-to-date version of `COBLE`, as `--skip-errors` did not work properly before 0.2.9.
+
+---
+
 ## log and output files
 
 **Inputs**  
@@ -57,6 +97,7 @@ flowchart LR
 - **basic.log** - each bash line cleans the log file so you can track the current stdout  
 - **basic.err** - each bash line cleans the err file so you can track the current stderr  
 - **basic_summary.txt** - after each install the logs are parsed for important info eg errors or dependencies. This is output along with the timings  
-**Frozen environment**  
-- **basic_freeze.cbl** - The environment is frozen, all packages and libs and versions, for reproducibility this could be used to recreate the environment  
+**Exported environment**  
+- **basic_export.cbl** - The environment is exported, all packages and libs and versions, for reproducibility this could be used to recreate the environment  
+- **basic_export_linux-64.cbl** - The same with the exact conda builds, named after the platform it was built on, to recreate the environment exactly on the same platform  
 
