@@ -46,6 +46,17 @@ env_exists() {
 	awk '{print $1}' <<< "$env_list" | grep -Fxq -- "$1"
 }
 
+# is the coble that is running installed inside this environment?
+inside_env() {
+	local env_path="$1"
+	if [[ "$env_path" != */* ]]; then
+		env_path=$( { [ -f ~/.bashrc ] && source ~/.bashrc; conda env list; } 2>/dev/null | awk -v n="$1" '$1==n {print $NF; exit}' )
+	fi
+	[[ -d "$env_path" ]] || return 1
+	env_path="$(cd "$env_path" && pwd -P)"
+	[[ "$(cd "$script_dir" && pwd -P)/" == "$env_path"/* ]]
+}
+
 start_time=$(date +%s)
 
 echo '╔════════════════════════════════════════════════════════════╗'
@@ -220,6 +231,12 @@ if [[ "$1" == "build" || "$1" == "update" ]]; then
 
 
     if [[ "$REBUILD_FLAG" == "--rebuild" ]]; then
+		if inside_env "$resolved_env"; then
+			echo "[coble] This coble is installed inside $resolved_env, which --rebuild would DELETE, including coble itself." >&2
+			echo "[coble] Running from: $script_dir" >&2
+			echo "[coble] Nothing has been deleted. Activate the environment you installed coble in, check with 'which coble', and run this again." >&2
+			exit 1
+		fi
 	    echo "[coble 3/6] Created recipe, rebuilding environment." >&2
 	    : > "$done_recipe"
 		: > "$summary_file"
