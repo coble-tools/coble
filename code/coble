@@ -57,6 +57,31 @@ inside_env() {
 	[[ "$(cd "$script_dir" && pwd -P)/" == "$env_path"/* ]]
 }
 
+# check everything asked for with --containers is available, before anything is built
+check_tools() {
+	local tool
+	for tool in ${1//,/ }; do
+		case "$tool" in
+			conda)
+				( { [ -f ~/.bashrc ] && source ~/.bashrc; command -v conda; } > /dev/null 2>&1 ) && continue ;;
+			docker)
+				if command -v docker > /dev/null 2>&1 && ! docker info > /dev/null 2>&1; then
+					echo "[coble] docker is installed, but it is not running or you do not have permission to use it. Stopping before anything is built." >&2
+					exit 1
+				fi
+				command -v docker > /dev/null 2>&1 && continue ;;
+			singularity|apptainer)
+				[[ "$2" == *" --platform "* ]] && continue
+				command -v "$tool" > /dev/null 2>&1 && continue ;;
+			*)
+				echo "[coble] '$tool' is not a container type, --containers can be conda, docker, singularity or apptainer. Stopping before anything is built." >&2
+				exit 1 ;;
+		esac
+		echo "[coble] $tool was asked for, but it is not installed or not on your PATH. Stopping before anything is built." >&2
+		exit 1
+	done
+}
+
 start_time=$(date +%s)
 
 echo '╔════════════════════════════════════════════════════════════╗'
@@ -174,6 +199,9 @@ if [[ "$1" == "template" ]]; then
 fi
 
 echo "[coble] Containers to build: $container_type" >&2
+if [[ ( "$1" == "build" || "$1" == "update" ) && " $* " != *" --dry-run "* ]]; then
+	check_tools "$container_type" " $* "
+fi
 
 # If the first argument is 'build or update', call a succession of scripts checking status and exit
 if [[ "$container_type" == *"conda"* ]]; then
@@ -324,7 +352,7 @@ fi
 fi
 
 # If the first argument is 'contain', or 'build' with docker/singularity containers
-if [[ "$1" == "contain" ]] || [[ "$1" == "build" && ( "$container_type" == *"docker"* || "$container_type" == *"singularity"* ) ]]; then
+if [[ "$1" == "contain" ]] || [[ "$1" == "build" && ( "$container_type" == *"docker"* || "$container_type" == *"singularity"* || "$container_type" == *"apptainer"* ) ]]; then
 	script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 	"$script_dir/coble-container.sh" "${@:2}"
 	exit $?

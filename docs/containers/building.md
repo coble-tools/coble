@@ -1,7 +1,6 @@
 # Building Docker and Singularity Containers
 
-Docker and Singularity images build together by passing in `--containers docker,singularity` to `build`. The default --containers is `conda`, all 3 can be passed in. Only docker can be built, but singularity necessitates docker as it is a conversion of the docker image.
-
+Pass `--containers` to `build` to choose what to build: any of `conda`, `docker`, `singularity` and `apptainer`, separated by commas. The default is `conda`. Docker and Singularity are built separately from the same recipe and the same steps, so either can be built without the other.
 
 ```bash
 coble build --recipe config/basic.cbl \
@@ -10,35 +9,39 @@ coble build --recipe config/basic.cbl \
 ```
 As many installations use [GitHub API authntication](https://github.com/settings/tokens), it is recommended to have a GITHUB_PAT environment variable set up. It will be automatically passed into the builds as a build secret to ensure API authentication where needed, and is not stored in the image. You can set this in your .bashrc in the usual way after creating the PAT in github from settings:
 ```text
-export GITHUB_PAT="ghp_*******************************"`
+export GITHUB_PAT="ghp_*******************************"
 ```
 
-The result of the container build are the final containers and a record of the Dockerfile for recreatibility. The top of the dockerfile contains the arguments that were passed in as BUILDARGS (parameters), including which version of the COBLE tool itself was used to do the build - see below.
+The results are the images, and a record next to your recipe of exactly how each one was built:
 ```
 .
-├── `cbl-my-env.tar` # Creates a docker file
-├── `cbl-my-env.sif` # Creates a singularity file
+├── cbl-my-env.sif                      # the Singularity image, the Docker image is in your local Docker as cbl-my-env
 └── my_recipe_folder/
-    ├── my-env.cbl
-    └── my-env.Dockerfile # creates the Dockerfile that was used for recreatibility
+    ├── basic.cbl
+    ├── my-env.Dockerfile               # every step of the Docker build
+    ├── my-env_docker_build.log
+    ├── my-env.def                      # every step of the Singularity build
+    └── my-env_singularity_build.log
 ```
+
+If something you ask for is not installed, or Docker is not running, `COBLE` says so and stops before anything is built.
 
 Once produced these images can be used directlly on the local machine or shared as files. When they are run as bash terminals the environments are pre-activated. To run them as a command line terminal with the environments activated with the recommended paramaters included to map current working directory to workspace:
 
 ```bash
 # Docker:
-# Optionally load the tar if changing machines, on your own machine it is already mounted)
-docker load -i cbl-my-env.tar
-# Then run it
 docker run --rm -it \
 -v .:/workspace -w /workspace \
 cbl-my-env
 
-# download a singulariy image from docker
-singularity build cbl-my-env.sif docker://cbl-my-env
-
-# Singularity: run directly
+# Singularity:
 singularity shell cbl-my-env.sif
+```
+
+To move the Docker image to another machine, save it to a file and load it there:
+```bash
+docker save cbl-my-env -o cbl-my-env.tar
+docker load -i cbl-my-env.tar
 ```
 
 The conda environment is pre-activated and they look like this:
@@ -48,6 +51,49 @@ The conda environment is pre-activated and they look like this:
 
 ### Singularity
 ![alt text](../imgs/singularity.png)
+
+## How the images are built
+
+The steps are in one file, `code/coble.steps.sh`. `COBLE` pastes them into a Dockerfile (from `code/coble.Dockerfile`) and a Singularity definition file (from `code/coble.def`), so both images are built in the same way. The `my-env.Dockerfile` and `my-env.def` next to your recipe are the files that were built, with every step written out in full. The command to build the Dockerfile again is at the top of it.
+
+Two separate builds only have identical conda packages if the recipe pins them. To make sure, build the conda environment first, then build the images from its platform export, which has the exact builds and sha256 checksums:
+```bash
+coble build --recipe basic.cbl --env my-env
+coble build --recipe basic_export_linux-64.cbl --env my-env --containers docker,singularity
+```
+The images use Ubuntu 22.04 unless you choose another version with `--ubuntu`. If the conda environment was built on a newer Linux, its export can include packages that need a newer glibc, and the image build stops with an error like `nothing provides __glibc >=2.39`. Choose a newer Ubuntu to match:
+```bash
+coble build --recipe basic_export_linux-64.cbl --env my-env --containers docker,singularity --ubuntu 24.04
+```
+Ubuntu 22.04 has glibc 2.35 and 24.04 has 2.39. `ldd --version` shows the version on your machine.
+
+## Validate script
+
+This is optional, as it is for conda. `--validate` copies a script into the environment as `validate.sh`, and `--val-folder` copies any other files it needs. They are also in `/app/validate` in the image:
+```bash
+coble build --recipe basic.cbl --env my-env --containers docker,singularity \
+--validate validate/validate.sh --val-folder validate
+
+docker run --rm cbl-my-env bash -lic validate.sh
+singularity exec cbl-my-env.sif validate.sh
+```
+Without `--validate`, the `validate:` section of the recipe is used if it has one.
+
+## Singularity and Apptainer
+
+- Use `singularity` or `apptainer`, whichever command you have.
+- They only build on Linux, not on a Mac, and for the type of machine they run on.
+- Building from a definition file needs permission. If you are not root, `COBLE` adds `--fakeroot`, but some clusters do not allow this. If yours does not, build the Docker image somewhere else and convert it.
+- Large images need a lot of temporary space. Set `SINGULARITY_TMPDIR` or `APPTAINER_TMPDIR` to a folder with room if `/tmp` is small.
+- The image is read-only, so a script cannot write files inside it. Write to your own folders instead.
+
+To convert a Docker image by hand:
+```bash
+# from a registry
+singularity build my-image.sif docker://ghcr.io/coble-tools/coble:papers-deseq2
+# from a saved file
+singularity build cbl-my-env.sif docker-archive://cbl-my-env.tar
+```
 
 ## Building for a specific platform, locally
 
@@ -70,7 +116,7 @@ A few things that only apply to `--platform` builds:
 
 ## Which version of COBLE gets used inside the image
 
-The container doesn't use whatever `coble` is installed on your machine to build itself - it clones a fresh copy of the tool from GitHub *inside* the Docker build. Control which version with `--code-source`:
+The container doesn't use whatever `coble` is installed on your machine to build itself - it clones a fresh copy of the tool from GitHub *inside* the build, for both Docker and Singularity. Control which version with `--code-source`:
 
 ```bash
 # Default: whatever is currently on main (resolved fresh at build time, not pinned)
@@ -81,6 +127,6 @@ coble build --recipe config/basic.cbl --env my-env --containers docker \
 --code-source 7d961deb1802e64280bfc9bd25f5042c923db975
 ```
 
-- **`main`** (the default) is *not* a pin - it resolves to whatever the current `main` branch is at the moment the Docker build actually runs. Running the same command again next week can produce a different image. If you need exact reproducibility, pass a specific commit SHA instead - that's the only value that's actually pinned.
+- **`main`** (the default) is *not* a pin - it resolves to whatever the current `main` branch is at the moment the build actually runs. Running the same command again next week can produce a different image. If you need exact reproducibility, pass a specific commit SHA instead - that's the only value that's actually pinned.
 - **A commit SHA** (or any real branch/tag name) checks out precisely that version. This is what you want for a container meant to reproduce a specific published result.
 - **`local`** is debug/dev only - it builds using the coble checkout on your own machine instead of cloning from GitHub, so you can test an in-progress change to the coble tool itself before it's pushed anywhere. Not used by the published community/CI builds, and there's no way to point it at some other local checkout - it always uses the one the `coble` command you're running lives in.

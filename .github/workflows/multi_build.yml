@@ -1,0 +1,127 @@
+name: Multi-platform Build Test
+
+# Builds tests/multi/multi.cbl with the coble code in this commit:
+# 1. conda on 4 platforms
+# 2. docker and apptainer on linux, from the exact export of the conda build, then checks all three have identical packages
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GITHUB_PAT: ${{ github.token }}
+  VALIDATE: --validate tests/multi/validate/validate.sh --val-folder tests/multi/validate
+
+jobs:
+  conda:
+    name: conda ${{ matrix.platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Keep this the same as --ubuntu below, so conda, docker and apptainer are a fair comparison
+          - platform: linux-64
+            runner: ubuntu-22.04
+          - platform: linux-aarch64
+            runner: ubuntu-22.04-arm
+          - platform: osx-64
+            runner: macos-15-intel
+          - platform: osx-arm64
+            runner: macos-15
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: bash -el {0}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: conda-incubator/setup-miniconda@v3
+        with:
+          miniforge-version: latest
+          conda-remove-defaults: true
+
+      - name: Build
+        run: bash code/coble build --recipe tests/multi/multi.cbl --env multi --rebuild $VALIDATE
+
+      - name: Validate
+        run: |
+          conda activate multi
+          validate.sh
+          ls "$CONDA_PREFIX"/conda-meta/*.json | xargs -n1 basename | sort > tests/multi/conda_packages.txt
+          wc -l tests/multi/conda_packages.txt
+
+      - name: Check the export is for this platform and has sha256
+        run: grep -c ' sha256=' tests/multi/multi_export_${{ matrix.platform }}.cbl
+
+      - name: Save the logs and exports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: conda-${{ matrix.platform }}
+          path: tests/multi
+
+  containers:
+    name: docker and apptainer ${{ matrix.platform }}
+    needs: conda
+    if: ${{ !cancelled() }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux-64
+            runner: ubuntu-24.04
+          - platform: linux-aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get the export from the conda build
+        uses: actions/download-artifact@v4
+        with:
+          name: conda-${{ matrix.platform }}
+          path: conda-build
+
+      - name: Install apptainer
+        run: |
+          # Ubuntu 24.04 stops ordinary users building containers unless this is turned off
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          DEB=apptainer_1.6.1_$(dpkg --print-architecture).deb
+          wget -q "https://github.com/apptainer/apptainer/releases/download/v1.6.1/$DEB"
+          sudo apt-get update
+          sudo apt-get install -y "./$DEB"
+
+      - name: Build docker and apptainer
+        run: |
+          bash code/coble build --recipe conda-build/multi_export_${{ matrix.platform }}.cbl --env multi \
+            --containers docker,apptainer --ubuntu 22.04 --code-source local $VALIDATE
+
+      - name: Validate docker
+        run: docker run --rm cbl-multi bash -lic validate.sh
+
+      - name: Validate apptainer
+        run: apptainer exec cbl-multi.sif validate.sh
+
+      - name: Check conda, docker and apptainer have identical packages
+        run: |
+          LIST='ls /opt/conda/envs/multi/conda-meta/*.json | xargs -n1 basename | sort'
+          docker run --rm cbl-multi bash -c "$LIST" > docker_packages.txt
+          apptainer exec cbl-multi.sif bash -c "$LIST" | grep '\.json$' > apptainer_packages.txt
+          wc -l conda-build/conda_packages.txt docker_packages.txt apptainer_packages.txt
+          diff conda-build/conda_packages.txt docker_packages.txt
+          diff conda-build/conda_packages.txt apptainer_packages.txt
+
+      - name: Save the Dockerfile, def, logs and package lists
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: containers-${{ matrix.platform }}
+          path: |
+            conda-build
+            *_packages.txt

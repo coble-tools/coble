@@ -11,15 +11,13 @@ coble build --recipe config/basic.cbl --env my-env --containers docker,singulari
 # optionally specify an ubuntu base version with --ubuntu 22.04
 ```
 This outputs:
-- `cbl-my-env.tar` a docker file
-- `cbl-my-env.sif` a singularity file
+- `cbl-my-env` an image in your local docker
+- `cbl-my-env.sif` a singularity image
+- `config/my-env.Dockerfile` and `config/my-env.def`, the files they were built from
 
 To run them as a command line terminal with the environments activated:
 ```bash
 # Docker: 
-# Optionally load the tar
-docker load -i cbl-my-env.tar
-# Then run it
 docker run --rm -it cbl-my-env
 
 # Singularity: run directly
@@ -44,35 +42,13 @@ conda list | grep <package-name>
 
 ---  
 
-Alternatively the steps can be done manually:
-
-**Recipe:** `config/basic.cbl`
-
-**Build Command:**
+The Dockerfile and definition file can also be built by hand, from the same folder:
 ```bash
-docker build -f code/Dockerfile.cbl \
-  --build-arg RECIPE_CBL=config/basic.cbl \
-  --build-arg BUILD_TAG=basic \
-  --secret id=github_pat,env=GITHUB_PAT \
-  --build_arg UBUNTU_VER=22.04 \
-  -t basic-cbl .
+# Docker
+docker build --secret id=github_pat,env=GITHUB_PAT -f config/my-env.Dockerfile -t cbl-my-env .
+
+# Singularity
+singularity build --fakeroot cbl-my-env.sif config/my-env.def
 ```
 
-**Run the container:**
-```bash
-docker run --rm -it basic-cbl
-```
-
-**Singularity (optional):**
-```bash
-docker save basic-cbl -o basic-cbl.tar
-singularity build cbl-basic.sif docker-archive://basic-cbl.tar
-
-# To use the conda environment interactively in Singularity:
-singularity shell cbl-basic.sif
-# Then inside the container shell, activate the environment:
-source /app/activate_conda.sh
-
-# To execute a command or script (with environment activated)
-singularity exec coble-452syed.sif /app/activate_and_run.sh /path/to/yourscript.sh
-```
+See [Building Containers](building.md) for more detail.

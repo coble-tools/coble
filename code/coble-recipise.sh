@@ -128,12 +128,15 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
+# a non-breaking space, often pasted in from a web page, is read as a normal space
+NBSP=$'\xc2\xa0'
+
 # If --env wasn't given explicitly, look for a "coble: - environment: NAME" entry
 # in the recipe itself and use that as the environment name instead of the default.
 if [[ "$ENV_SET_BY_USER" == false && -n "$YAML_FILE" && -f "$YAML_FILE" ]]; then
     scan_section=""
     while IFS= read -r scan_line; do
-        scan_line="$(echo -e "${scan_line}" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+        scan_line="$(echo -e "${scan_line//$NBSP/ }" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
         if [[ "$scan_line" == "coble:"* ]]; then
             scan_section="coble"
         elif [[ -z "$scan_line" || "$scan_line" =~ ^([a-zA-Z0-9_-]+):$ ]]; then
@@ -254,7 +257,7 @@ lang_specs=""
 lang_channels=""
 while IFS= read -r line; do
     # Trim leading/trailing whitespace
-    line="$(echo -e "${line}" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+    line="$(echo -e "${line//$NBSP/ }" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
     if [[ "$line" == "languages:"* ]]; then
         CURRENT_SECTION="languages"
     elif [[ "$line" == "channels:"* ]]; then
@@ -339,7 +342,7 @@ fi
 CURRENT_SECTION=""
 while IFS= read -r line; do
     # Trim leading/trailing whitespace
-    line="$(echo -e "${line}" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+    line="$(echo -e "${line//$NBSP/ }" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
     if [[ "$line" == "channels:"* ]]; then
         CURRENT_SECTION="channels"
     elif [[ -z "$line" || "$line" == \#* ]]; then
@@ -362,9 +365,11 @@ echo "# INSTALL SECTION FOR CONDA" >> "$RECIPE_FILE"
 CURRENT_SECTION=""
 gap=false
 last_pkg=""
+line_no=0
 while IFS= read -r line || [[ -n "$line" ]]; do
+    line_no=$((line_no + 1))
     # Trim leading/trailing whitespace
-    line="$(echo -e "${line}" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+    line="$(echo -e "${line//$NBSP/ }" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
     if [[ "$line" == "flags:"* \
         || "$line" == "coble:"* \
         || "$line" == "channels:"* \
@@ -840,6 +845,10 @@ while IFS= read -r line || [[ -n "$line" ]]; do
         elif [[ -z "$line" ]]; then
             remove_trailing_backslash "$RECIPE_FILE"
             echo "" >> "$RECIPE_FILE"
+        elif [[ "$CURRENT_SECTION" != "comments:"* ]]; then
+            echo "[coble-recipise] Line $line_no is not understood \"$line\" - an entry needs to start with a - please fix the recipe file and then resume" >&2
+            echo "N"
+            exit 1
         fi
     fi
 done < "$YAML_FILE"

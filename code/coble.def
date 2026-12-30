@@ -1,0 +1,26 @@
+Bootstrap: docker
+From: ubuntu:${UBUNTU_VERSION}
+
+%labels
+    org.opencontainers.image.version ${BUILD_TAG}
+    org.opencontainers.image.title coble-${BUILD_TAG}
+    org.opencontainers.image.description COBLE reproducible bioinformatics environment
+    org.opencontainers.image.source https://github.com/coble-tools/coble
+    org.opencontainers.image.licenses MIT
+
+# an empty file for the GitHub token to be attached to while building, see coble-container.sh
+%setup
+    mkdir -p "${APPTAINER_ROOTFS:-$SINGULARITY_ROOTFS}/run/secrets"
+    touch "${APPTAINER_ROOTFS:-$SINGULARITY_ROOTFS}/run/secrets/github_pat"
+
+%files
+### COBLE FILES ###
+
+%environment
+### COBLE SETTINGS ###
+
+%runscript
+    if [ $# -gt 0 ]; then exec "$@"; else exec /bin/bash; fi
+
+%post -c /bin/bash
+### COBLE STEPS ###

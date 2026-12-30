@@ -72,7 +72,7 @@ An overview of the main functions, using an environment called `codex`:
 ```bash
 # Conda is the default
 coble build --recipe my-recipe.cbl --env codex
-# Or for a conda or singularity environment
+# Or for docker and singularity images
 coble build --recipe my-recipe.cbl --env codex --containers docker,singularity
 ```
 
@@ -92,7 +92,7 @@ The containers have the environment ready activated when they load. Docker shoul
 # Docker
 docker run --rm -it \
 -v .:/workspace -w /workspace \
-cbl-my-env
+cbl-codex
 # Singularity
 singularity shell cbl-codex.sif
 ```
@@ -101,7 +101,7 @@ For conda: the build will have created a file  `codex_export.cbl` with the versi
 ```bash
 coble build --recipe codex_export.cbl --env codex-mirror
 ```
-The docker build will have created a Dockerfile (with commented header section that shows the build args) that can be rebuilt directly, or of course an image that can be used directly as above.  
+For docker and singularity: the build will have created `codex.Dockerfile` and `codex.def` next to the recipe, with every step that was run, which can be built again. Or of course the images can be used directly as above. See [Building Containers](https://coble-tools.github.io/coble/containers/building/).  
 
 ## Developers Guide
 For Developers of COBLE please refer to this guide: [DEV Guide](docs/DEV.md)  
