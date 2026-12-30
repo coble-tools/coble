@@ -24,6 +24,7 @@ show_help() {
 	echo "  export    export the packages from an existing environment to a recipe file"
 	echo "  network   generate a network graph from a frozen environment file"
 	echo "  me        find the details of a recipe from within a coble generated environment"
+	echo "  validate  run the validation script of the active environment"
 	echo "Example:"
 	echo "  $0 template --recipe my.cbl --flavour basic"
 	echo "  $0 build --recipe my.cbl --env my-env"

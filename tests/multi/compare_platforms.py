@@ -1,0 +1,105 @@
+# Compares the versions-only exports from the 4 platforms, used by .github/workflows/multi_build.yml
+# Fails if a package in the recipe is missing, or is not the version the recipe asked for
+import csv
+import os
+import re
+import sys
+
+PLATFORMS = ["linux-64", "linux-aarch64", "osx-64", "osx-arm64"]
+R_SECTIONS = ["r-conda", "conda-r", "bioc-conda", "conda-bioc", "r-package", "package-r", "bioc-package", "package-bioc", "r-github"]
+
+
+def main(recipe, exports, out):
+    wanted = read_cbl(recipe)
+    found = {}
+    for p in PLATFORMS:
+        path = exports.replace("PLATFORM", p)
+        found[p] = read_cbl(path) if os.path.exists(path) else {}
+    no_export = [p for p in PLATFORMS if not found[p]]
+
+    recipe_rows = []
+    for key, version in wanted.items():
+        got = [found[p].get(key, "") for p in PLATFORMS]
+        recipe_rows.append(list(key) + [version or "any"] + got + [recipe_result(version, got)])
+
+    other_rows = []
+    for key in sorted(set(k for p in PLATFORMS for k in found[p]) - set(wanted)):
+        got = [found[p].get(key, "") for p in PLATFORMS]
+        other_rows.append(list(key) + [""] + got + [other_result(got)])
+
+    failed = [r for r in recipe_rows if r[-1].startswith("FAILED")]
+    header = ["Type", "Package", "Recipe"] + PLATFORMS + ["Result"]
+    write_markdown(out + ".md", header, recipe_rows, other_rows, no_export)
+    write_csv(out + ".csv", header, recipe_rows + other_rows)
+    print(open(out + ".md").read())
+    if no_export or failed:
+        print("FAILED: no export for", no_export, "- recipe packages wrong:", [r[1] for r in failed])
+        sys.exit(1)
+
+
+def read_cbl(path):
+    packages = {}
+    section = ""
+    for line in open(path):
+        line = line.split("#")[0].strip()
+        if line.endswith(":") and not line.startswith("-"):
+            section = line[:-1]
+        elif line.startswith("-") and section not in ["coble", "channels", "flags", "bash", "validate", "comments"]:
+            name, _, version = line[1:].strip().split("@")[0].partition("=")
+            # the same tool has the platform in its name, eg gcc_impl_linux-64
+            name = re.sub("_(" + "|".join(PLATFORMS) + ")$", "", name.split("/")[-1])
+            kind = "R" if section in R_SECTIONS else "pip" if section == "pip" else "conda"
+            packages[(kind, name)] = version.lstrip("=")
+    return packages
+
+
+def recipe_result(version, got):
+    if "" in got:
+        return "FAILED: missing"
+    if version and not all(g == version or g.startswith(version + ".") for g in got):
+        return "FAILED: not the recipe version"
+    return "same" if len(set(got)) == 1 else "matches recipe, versions differ"
+
+
+def other_result(got):
+    if "" in got:
+        return "not on every platform"
+    return "same" if len(set(got)) == 1 else "versions differ"
+
+
+def write_markdown(path, header, recipe_rows, other_rows, no_export):
+    same = [r for r in other_rows if r[-1] == "same"]
+    differ = [r for r in other_rows if r[-1] == "versions differ"]
+    partial = [r for r in other_rows if r[-1] == "not on every platform"]
+    with open(path, "w") as f:
+        f.write("## One recipe on four platforms\n\n")
+        if no_export:
+            f.write("**No export from: " + ", ".join(no_export) + "**\n\n")
+        f.write("### Packages in the recipe\n\n" + table(header, recipe_rows))
+        f.write("\n### Packages brought in as dependencies\n\n")
+        f.write(table(["", "Packages"], [
+            ["Same version on every platform", str(len(same))],
+            ["On every platform, versions differ", str(len(differ))],
+            ["Not needed on every platform", str(len(partial))]]))
+        for title, rows in [["Versions differ", differ], ["Not needed on every platform", partial], ["Same version", same]]:
+            if rows:
+                f.write("\n<details><summary>" + title + "</summary>\n\n" + table(header, rows) + "\n</details>\n")
+
+
+def table(header, rows):
+    lines = [header, ["---"] * len(header)] + rows
+    return "".join("| " + " | ".join(c or "-" for c in line) + " |\n" for line in lines)
+
+
+def write_csv(path, header, rows):
+    with open(path, "w", newline="") as f:
+        csv.writer(f).writerows([header] + rows)
+
+
+############################################################
+# Command line
+# python3 compare_platforms.py RECIPE EXPORTS OUT
+# EXPORTS is the path to an export, with PLATFORM in place of the platform
+############################################################
+if __name__ == "__main__":
+    main(sys.argv[1], sys.argv[2], sys.argv[3])

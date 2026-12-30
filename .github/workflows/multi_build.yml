@@ -3,6 +3,7 @@ name: Multi-platform Build Test
 # Builds tests/multi/multi.cbl with the coble code in this commit:
 # 1. conda on 4 platforms
 # 2. docker and apptainer on linux, from the exact export of the conda build, then checks all three have identical packages
+# 3. a table of the package versions on the 4 platforms, on the summary page of the run
 
 on:
   push:
@@ -49,10 +50,18 @@ jobs:
       - name: Build
         run: bash code/coble build --recipe tests/multi/multi.cbl --env multi --rebuild $VALIDATE
 
-      - name: Validate
+      - name: Test coble me and coble validate
         run: |
           conda activate multi
-          validate.sh
+          coble --version
+          coble me | tee tests/multi/coble_me.txt
+          grep multi_export_${{ matrix.platform }}.cbl tests/multi/coble_me.txt
+          coble validate | tee tests/multi/coble_validate.txt
+          grep "multi validated" tests/multi/coble_validate.txt
+
+      - name: List the packages
+        run: |
+          conda activate multi
           ls "$CONDA_PREFIX"/conda-meta/*.json | xargs -n1 basename | sort > tests/multi/conda_packages.txt
           wc -l tests/multi/conda_packages.txt
 
@@ -65,6 +74,34 @@ jobs:
         with:
           name: conda-${{ matrix.platform }}
           path: tests/multi
+
+  compare:
+    name: compare the 4 platforms
+    needs: conda
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get the exports from the conda builds
+        uses: actions/download-artifact@v4
+        with:
+          pattern: conda-*
+          path: exports
+
+      - name: Compare the versions
+        run: python3 tests/multi/compare_platforms.py tests/multi/multi.cbl exports/conda-PLATFORM/multi_export.cbl platform_comparison
+
+      - name: Show the table on the summary page
+        if: always()
+        run: cat platform_comparison.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Save the table
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: platform-comparison
+          path: platform_comparison.*
 
   containers:
     name: docker and apptainer ${{ matrix.platform }}
@@ -102,11 +139,11 @@ jobs:
           bash code/coble build --recipe conda-build/multi_export_${{ matrix.platform }}.cbl --env multi \
             --containers docker,apptainer --ubuntu 22.04 --code-source local $VALIDATE
 
-      - name: Validate docker
-        run: docker run --rm cbl-multi bash -lic validate.sh
+      - name: Test coble me and coble validate in docker
+        run: docker run --rm cbl-multi bash -lic 'coble me && coble validate'
 
-      - name: Validate apptainer
-        run: apptainer exec cbl-multi.sif validate.sh
+      - name: Test coble me and coble validate in apptainer
+        run: apptainer exec cbl-multi.sif bash -c 'coble me && coble validate'
 
       - name: Check conda, docker and apptainer have identical packages
         run: |
