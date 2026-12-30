@@ -39,7 +39,7 @@ For conda: the build will have created a file  `codex_export.cbl` with the versi
 ```bash
 coble build --recipe codex_export.cbl --env codex-mirror
 ```
-There is also a file for the platform it was built on, eg `codex_export_linux-64.cbl`, which has the exact conda builds as well as the versions. Use this one to recreate the environment exactly on the same platform.  
+There is also a file for the platform it was built on, eg `codex_export_linux-64.cbl`, which has the exact conda builds and sha256 checksums as well as the versions. Use this one to recreate the environment exactly on the same platform.  
 
 The docker build will have created a Dockerfile that can be rebuilt directly, or of course an image that can be used directly as above.  
 The Dockerfile includes a commented header section that shows the build args used so it can be rebuilt directly from docker - an example below

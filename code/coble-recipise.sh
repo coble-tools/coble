@@ -58,6 +58,21 @@ remove_trailing_backslash() {
     fi
 }
 
+# The end of a line can have the sha256 of a conda package, conda wants it as name=version=build[sha256=...]
+sha_pattern='[[:space:]]+sha256=([0-9a-f]{64})[[:space:]]*$'
+split_sha256() {
+    entry_only="$1"
+    entry_sha=""
+    if [[ "$1" =~ $sha_pattern ]]; then
+        entry_sha="[sha256=${BASH_REMATCH[1]}]"
+        entry_only="${1%%[[:space:]]*sha256=*}"
+    elif [[ "$1" == *[[:space:]]sha256=* ]]; then
+        echo "[coble-recipise] The sha256 of '${1%%[[:space:]]*sha256=*}' is not 64 numbers and letters a-f at the end of the line - please fix the recipe file and then resume" >&2
+        echo "N"
+        exit 1
+    fi
+}
+
 # Parse named arguments
 show_help() {
     echo "----- coble recipise help ----------"
@@ -188,6 +203,7 @@ DEPS_CONDA="--no-update-deps"
 DEPS_PYTHON=""
 DEPS_R="NA"
 PRIORITY="strict"
+R_HELPERS=true
 
 # output is a recipe file for conda env create (always in current directory)
 echo "[coble-recipise] Recipising conda environment from coble yaml file $YAML_FILE" >&2
@@ -232,6 +248,10 @@ languages_line+="\n${CONDA_EXE} create --no-default-packages ${CONDA_ENV} -y"
 CURRENT_SECTION="bash"
 r_count=0
 python_count=0
+lang_extra=""
+lang_alone=""
+lang_specs=""
+lang_channels=""
 while IFS= read -r line; do
     # Trim leading/trailing whitespace
     line="$(echo -e "${line}" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
@@ -244,10 +264,34 @@ while IFS= read -r line; do
     elif [[ "$line" != "-"* ]]; then
         CURRENT_SECTION=""
     elif [[ "$CURRENT_SECTION" == "languages" && "$line" == "-"* ]]; then
-        if [[ "$line" == *"r-"* ]]; then
+        entry="$(echo "${line#-}" | sed -e 's/#.*//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+        split_sha256 "$entry"
+        entry="$entry_only"
+        if [[ "$entry" =~ [a-zA-Z0-9][[:space:]]+[a-zA-Z0-9] ]]; then
+            echo "[coble-recipise] '$entry' in languages: has a space in it, a version needs an = eg python=3.14 - please fix the recipe file and then resume" >&2
+            echo "N"
+            exit 1
+        fi
+        entry="${entry//[[:space:]]/}"
+        lang_pkg="${entry%%[=@<>]*}"
+        lang_src=""
+        if [[ "$entry" == *@* ]]; then
+            lang_src="${entry#*@}"
+        fi
+        if [[ -z "$entry" || "$entry" == *"no-deps"* ]]; then
+            continue
+        elif [[ "$lang_pkg" == "r-base" ]]; then
             r_count=$((r_count + 1))
-        elif [[ "$line" == *"python"* ]]; then
+        elif [[ "$lang_pkg" == "python" ]]; then
             python_count=$((python_count + 1))
+        else
+            lang_extra="$lang_extra $lang_pkg"
+        fi
+        lang_specs="$lang_specs '${entry%%@*}$entry_sha'"
+        if [[ "$lang_src" == "source" || "$lang_src" == override* ]]; then
+            lang_alone="$entry"
+        elif [[ -n "$lang_src" && "$lang_channels " != *" -c $lang_src "* ]]; then
+            lang_channels="$lang_channels -c $lang_src"
         fi
     fi
 done < "$YAML_FILE"
@@ -281,6 +325,13 @@ if [[ $python_count -gt 1 ]]; then
     echo "Error: More than one Python version specified in languages section." >&2
     echo "N"
     echo "$RECIPE_FILE"
+    exit 1
+fi
+
+# Other packages in languages are installed in the same command as R and python
+if [[ -n "$lang_extra" && -n "$lang_alone" ]]; then
+    echo "[coble-recipise] '$lang_alone' has to be installed on its own, so languages: cannot also have:$lang_extra - please move them to a conda: section and then resume" >&2
+    echo "N"
     exit 1
 fi
 
@@ -369,10 +420,16 @@ while IFS= read -r line || [[ -n "$line" ]]; do
         pkg_entry="${line%%#*}"  # remove comments
         pkg_entry="${pkg_entry## }"  # remove leading whitespace
         pkg_entry="${pkg_entry%% }"  # remove trailing whitespace
+        entry_sha=""
+        if [[ "$CURRENT_SECTION" == *conda*:* || "$CURRENT_SECTION" == "languages:"* ]]; then
+            split_sha256 "$pkg_entry"
+            pkg_entry="$entry_only"
+        fi
         # split the line to all the bits before the # and after
 
         IFS='@' read -r pkg src path <<< "$pkg_entry"
         IFS='=' read -r pkg_only ver <<< "$pkg"
+        pkg="$pkg$entry_sha"
 
         # a gap in a conda section is allowed, but could mean a header was deleted
         if [[ "$CURRENT_SECTION" == *conda*:* ]]; then
@@ -475,6 +532,18 @@ while IFS= read -r line || [[ -n "$line" ]]; do
                 echo "# Flag: Directive: $directive, Value: $value_lower" >> "$RECIPE_FILE"
                 CRAN_REPO="$value"
                 echo "echo 'options(repos=c(CRAN=\"$CRAN_REPO\"))' >> \${CONDA_PREFIX}/lib/R/etc/Rprofile.site" >> "$RECIPE_FILE"
+            elif [[ "${directive_lower}" == "r-helpers" ]]; then
+                if [[ "$value_lower" != "true" && "$value_lower" != "false" ]]; then
+                    echo "[coble-recipise] r-helpers must be true or false, not '$value' - please fix the recipe file and then resume" >&2
+                    echo "N"
+                    exit 1
+                elif [[ "$R_INSTALLED" == true ]]; then
+                    echo "[coble-recipise] r-helpers has no effect once R is installed - move this 'flags: - r-helpers: ...' line to before 'languages:' and then resume" >&2
+                    echo "N"
+                    exit 1
+                fi
+                echo "# Flag: Directive: $directive, Value: $value_lower" >> "$RECIPE_FILE"
+                R_HELPERS="$value_lower"
             elif [[ "${directive_lower}" == "ncpus" ]]; then
                 echo "# Flag: Directive: $directive, Value: $value_lower" >> "$RECIPE_FILE"
                 NCPUS="$value"
@@ -610,6 +679,10 @@ while IFS= read -r line || [[ -n "$line" ]]; do
             src="${src%% }"    # remove trailing spaces
             pkg_only="${pkg_only## }"
             pkg_only="${pkg_only%% }"
+            if [[ "$pkg_only" != *"no-deps"* && -n "$lang_extra" && -n "$lang_specs" ]]; then
+                echo "${CONDA_ALIAS} install -y --solver=${SOLVER} ${DEPS_CONDA}${lang_channels}${lang_specs}" >> "$RECIPE_FILE"
+                lang_specs=""
+            fi
             if [[ "$pkg_only" == *"no-deps"* ]]; then
                 DEPS_CONDA="--no-deps"
             elif [[ "$pkg_only" == "r-base" ]]; then
@@ -618,10 +691,11 @@ while IFS= read -r line || [[ -n "$line" ]]; do
                 echo "CONDA_BASE=\$(conda info --base)" >> "$RECIPE_FILE"
                 echo "ARCH=\$(uname -m)" >> "$RECIPE_FILE"
                 echo "" >> "$RECIPE_FILE"
-                if [[ "$src" == "" ]]; then
+                if [[ -n "$lang_extra" ]]; then
+                    : # already installed, together with the other packages
+                elif [[ "$src" == "" ]]; then
                     echo "# deps: $DEPS_CONDA" >> "$RECIPE_FILE"
                     echo "${CONDA_ALIAS} install -y --solver=${SOLVER} ${DEPS_CONDA} '$pkg'" >> "$RECIPE_FILE"
-                    echo "${CONDA_ALIAS} install -y --solver=${SOLVER} ${DEPS_CONDA} r-remotes r-biocmanager r-renv" >> "$RECIPE_FILE"
                 elif [[ "$src" == "source" ]]; then
                     echo "[coble-recipise] R source installation requested" >&2
                     script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -632,9 +706,10 @@ while IFS= read -r line || [[ -n "$line" ]]; do
                     channels="-c $(echo "$channels" | sed 's/,/ -c /g')"
                     channels="--override-channels $channels"
                     echo "${CONDA_ALIAS} install -y --solver=${SOLVER} ${DEPS_CONDA} $channels '$pkg'" >> "$RECIPE_FILE"
-                    echo "${CONDA_ALIAS} install -y --solver=${SOLVER} ${DEPS_CONDA} r-remotes r-biocmanager r-renv" >> "$RECIPE_FILE"
                 else
                     echo "${CONDA_ALIAS} install -y --solver=${SOLVER} ${DEPS_CONDA} -c $src '$pkg'" >> "$RECIPE_FILE"
+                fi
+                if [[ "$src" != "source" && "$R_HELPERS" == true ]]; then
                     echo "${CONDA_ALIAS} install -y --solver=${SOLVER} ${DEPS_CONDA} r-remotes r-biocmanager r-renv" >> "$RECIPE_FILE"
                 fi
                 if [[ "$src" != "source" ]]; then
@@ -642,7 +717,9 @@ while IFS= read -r line || [[ -n "$line" ]]; do
                     echo "cp \${CONDA_PREFIX}/lib/R/doc/html/packages.html \${CONDA_PREFIX}/packages.tmp && mv \${CONDA_PREFIX}/packages.tmp \${CONDA_PREFIX}/lib/R/doc/html/packages.html || true" >> "$RECIPE_FILE"
                 fi
             elif [[ "$pkg_only" == "python" ]]; then
-                if [[ "$src" == "" ]]; then
+                if [[ -n "$lang_extra" ]]; then
+                    : # already installed, together with the other packages
+                elif [[ "$src" == "" ]]; then
                     echo "${CONDA_ALIAS} install -y --solver=${SOLVER} ${DEPS_CONDA} '$pkg'">> "$RECIPE_FILE"
                 else
                     echo "${CONDA_ALIAS} install -y --solver=${SOLVER} ${DEPS_CONDA} -c $src '$pkg'" >> "$RECIPE_FILE"
@@ -669,8 +746,8 @@ while IFS= read -r line || [[ -n "$line" ]]; do
             else
                 conda_spec="$pkg"
             fi
-            # quote version ranges, or bash treats < and > as files
-            if [[ "$conda_spec" == *[\<\>\|\*]* && "$conda_spec" != *[\"\']* ]]; then
+            # quote version ranges and sha256, or bash treats < and > as files and [ ] as a pattern
+            if [[ "$conda_spec" == *[\<\>\|\*\[]* && "$conda_spec" != *[\"\']* ]]; then
                 conda_spec="'$(echo "$conda_spec" | sed 's/[[:space:]]*$//')'"
             fi
             echo "$conda_spec \\" >> "$RECIPE_FILE"

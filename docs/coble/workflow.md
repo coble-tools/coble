@@ -99,5 +99,5 @@ This matters because the packages fixed in step 2 were installed after everythin
 - **basic_summary.txt** - after each install the logs are parsed for important info eg errors or dependencies. This is output along with the timings  
 **Exported environment**  
 - **basic_export.cbl** - The environment is exported, all packages and libs and versions, for reproducibility this could be used to recreate the environment  
-- **basic_export_linux-64.cbl** - The same with the exact conda builds, named after the platform it was built on, to recreate the environment exactly on the same platform  
+- **basic_export_linux-64.cbl** - The same with the exact conda builds and sha256 checksums, named after the platform it was built on, to recreate the environment exactly on the same platform  
 

@@ -23,6 +23,29 @@ languages:
 Note that the order of channels is important - the last channel has the highest priority. `strict` priority is the best practice for building reproducible conda environments, however it can lead to conflicts with some installs as versions become archived so some movement of the channels may be needed as per flags section below. 
 There is a maximum of 1 version of R and 1 version of python allowed in the languages section. Other languages may be specified later.
 
+#### Installing other packages together with R or python
+Anything else listed in `languages:` is installed in the same conda command as R and python, so conda finds versions that fit together. Use the full conda names, eg `r-matrix`:
+```yaml
+languages:
+  - r-base=4.3.1@conda-forge
+  - cairo
+```
+```bash
+conda install -y --solver=libmamba --no-update-deps -c conda-forge 'r-base=4.3.1' 'cairo'
+```
+This is only for packages that have to be solved at the same time as the language; everything else belongs in `conda:`. With only R and python listed, each has its own install command. A channel given with `@` applies to the whole command. R from `@source` or `@override:` is always installed on its own, so it can't be combined with other packages.
+
+#### R helper packages
+After R, `languages:` also installs `r-remotes`, `r-biocmanager` and `r-renv` from conda. `remotes` is needed by `r-github:`, `r-url:` and any `r-package:` or `bioc-package:` with a version, and `BiocManager` is needed by `bioc-package:`. They are not installed for `@source`.
+
+They may not be available for old versions of R, so they can be turned off with a flag before `languages:`. If you need them later, install them yourself:
+```yaml
+flags:
+  - r-helpers: false
+languages:
+  - r-base=3.3.1
+```
+
 The `coble: - environment: NAME` entry sets the environment name to use when the command line's `--env` option is not given; an explicit `--env` on the command line always takes priority over it.
 
 Any section header that isn't one of the ones documented on this page (a typo, or a name that was never a real section) stops recipe generation immediately with an error, rather than silently dropping whatever was under it - a recipe is meant to reproduce a specific environment exactly, so a mistyped section is treated as a mistake to fix, not something to skip past.
@@ -59,6 +82,7 @@ This second set you may lay sequentially as necessary throughout the file to mod
 - `priority:` can be set to `flexible` (default conda priority), `strict` (strict conda priority), or `highest` (highest conda priority).
 - `channel`: sets the specifed conda channel to the top priority for the following sections.  
 - `export`: sets environment variables inside conda using `conda env config vars set VAR_NAME=VALUE`. These will automatically be activated when activating the environment.  
+- `r-helpers`: set to `false` before `languages:` to leave out the R helper packages described above. The default is `true`.  
 - `updates`: not a recommended option, if set to it allows updates of packages. The default is false --no-update-deps' for conda installs to avoid changing the R or python versions. Note that as an automated tool choices are not given interactively.  
 
 #### Conditional flags

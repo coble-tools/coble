@@ -519,14 +519,27 @@ echo "[coble-export] Final aggregated package list at $AGGREGATE_TXT" >&2
 
 # Second export for this platform only, with the exact conda builds
 # The platform comes from the environment, as it can differ from the machine
-PLATFORM=$(cat "$CONDA_PREFIX"/conda-meta/*.json 2>/dev/null | sed -n 's/.*"subdir": *"\([^"]*\)".*/\1/p' | grep -v noarch | head -1)
+ENV_DIR=$(sed -n 's/^# packages in environment at \(.*\):$/\1/p' "$TMP_CONDA_LIST_TXT")
+PLATFORM=$(cat "$ENV_DIR"/conda-meta/*.json 2>/dev/null | sed -n 's/.*"subdir": *"\([^"]*\)".*/\1/p' | grep -v noarch | head -1)
 if [[ -z "$PLATFORM" ]]; then
 	PLATFORM=$(conda config --show subdir | awk '{print $2}')
 fi
 PLATFORM_TXT="${AGGREGATE_TXT%.cbl}_${PLATFORM}.cbl"
 
-# reads the conda list, then the export twice: to find which packages it left out, then to write
+# the sha256 of each package, from the records conda keeps in the environment
+TMP_SHA_TXT="$RESULTS_DIR/coble_tmp_sha256-$ENV_NAME.txt"
+sed -n -e 's/^  "name": "\(.*\)".*/name \1/p' -e 's/^  "sha256": "\([0-9a-f]\{64\}\)".*/sha256 \1/p' "$ENV_DIR"/conda-meta/*.json > "$TMP_SHA_TXT"
+
+# reads the sha256s, the conda list, then the export twice: to find which packages it left out, then to write
 awk -v platform="$PLATFORM" '
+	function exact(pkg) {
+		return ver[pkg] "=" build[pkg] "@" chan[pkg] ((pkg in sha) ? " sha256=" sha[pkg] : "")
+	}
+	FILENAME == ARGV[1] {
+		if ($1 == "name") pkg_name = $2
+		else sha[pkg_name] = $2
+		next
+	}
 	FNR == 1 { pass++ }
 	pass == 1 {
 		if ($0 !~ /^#/ && NF >= 4 && $0 !~ /pypi/) { names[++n] = $1; ver[$1] = $2; build[$1] = $3; chan[$1] = $4 }
@@ -549,23 +562,23 @@ awk -v platform="$PLATFORM" '
 	/^  - compile: tools=/ { next }
 	/^# Captured by/ {
 		print
-		print "# Platform: " platform " - exact versions and builds, for this platform only"
+		print "# Platform: " platform " - exact versions, builds and sha256, for this platform only"
 		next
 	}
-	name != "" && (full in build) { print "  - " name "=" ver[full] "=" build[full] "@" chan[full]; next }
+	name != "" && (full in build) { print "  - " name "=" exact(full); next }
 	{ print }
 	$0 == "conda:" && !added {
-		for (i = 1; i <= n; i++) if (!(names[i] in listed)) print "  - " names[i] "=" ver[names[i]] "=" build[names[i]] "@" chan[names[i]]
+		for (i = 1; i <= n; i++) if (!(names[i] in listed)) print "  - " names[i] "=" exact(names[i])
 		added = 1
 	}
-' "$TMP_CONDA_LIST_TXT" "$AGGREGATE_TXT" "$AGGREGATE_TXT" > "$PLATFORM_TXT"
+' "$TMP_SHA_TXT" "$TMP_CONDA_LIST_TXT" "$AGGREGATE_TXT" "$AGGREGATE_TXT" > "$PLATFORM_TXT"
 echo "[coble-export] Platform export with exact builds at $PLATFORM_TXT" >&2
 
 
 # Clean up temporary files
 if [[ $KEEP_LOGS -eq 0 ]]; then
     echo "[coble-export] Cleaning up temporary files..."
-    rm -f "$TMP_CONDA_LIST_TXT" "$TMP_PIP_FREEZE_TXT" "$TMP_R_PACKAGES_TXT" "$TMP_AGGREGATE" "$TMP_SORTED1" "$TMP_SORTED"
+    rm -f "$TMP_SHA_TXT" "$TMP_CONDA_LIST_TXT" "$TMP_PIP_FREEZE_TXT" "$TMP_R_PACKAGES_TXT" "$TMP_AGGREGATE" "$TMP_SORTED1" "$TMP_SORTED"
 elif [[ $KEEP_LOGS -eq 1 ]]; then
     echo "[coble-export] Temporary files retained for inspection:" >&2
     echo "  $TMP_CONDA_LIST_TXT" >&2

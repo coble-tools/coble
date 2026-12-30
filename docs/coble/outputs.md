@@ -419,9 +419,14 @@ r-package:
 </details>
 
 ## 11) example_export_linux-64.cbl
-This is the export for one platform only, named after the conda platform of the environment, eg `linux-64`, `linux-aarch64` or `osx-arm64`. It is the same as the main export but each conda package also has its exact build, eg `bzip2=1.0.8=h4777abc_10@conda-forge`, and it includes the few conda packages that the main export leaves out. Use it to recreate the environment exactly on the same platform. It will not usually build on a different one.
+This is the export for one platform only, named after the conda platform of the environment, eg `linux-64`, `linux-aarch64` or `osx-arm64`. It is the same as the main export but each conda package also has its exact build and sha256 checksum, and it includes the few conda packages that the main export leaves out. Use it to recreate the environment exactly on the same platform. It will not usually build on a different one.
+```yaml
+conda:
+  - tzdata=2025b=h8577fbf_1@conda-forge sha256=865716d3e2ccaca1218462645830d2370ab075a9a118c238728e1231a234bc6c
+```
+COBLE passes the sha256 to conda when it rebuilds, and conda will not install a package that does not match. If conda has no sha256 recorded for a package, it is listed without one.
 
-Pip and R packages that are not from conda have versions only, as they do not have conda builds.
+Pip and R packages that are not from conda have versions only, as they do not have conda builds or checksums.
 
 Packages from GitHub are pinned to the commit that was installed, and `r-url:` packages keep their address. The `bash:` steps of the original recipe are listed as comments at the end of both exports, as they are not run when rebuilding from an export.
 
