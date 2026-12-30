@@ -177,6 +177,13 @@ if [[ -z "$YAML_FILE" || ! -f "$YAML_FILE" ]]; then
     exit 1
 fi
 
+# a recipe can be read as empty if it is still being saved, often on a shared drive
+if ! grep -avE '^[[:space:]]*(#|$)|^[[:space:]]*[a-zA-Z0-9_-]+:[[:space:]]*(#.*)?$' "$YAML_FILE" | tr -d '\0' | grep -aq '[^[:space:]]'; then
+    echo "[coble-recipise] $YAML_FILE is empty or has no packages in it - has it finished saving? Nothing has been installed or deleted, check the file and then resume" >&2
+    echo "N"
+    exit 1
+fi
+
 # Set RECIPE_FILE if not provided, and prepend OUTDIR
 mkdir -p "$OUTDIR"
 if [[ -z "$RECIPE_FILE" ]]; then
@@ -366,6 +373,7 @@ CURRENT_SECTION=""
 gap=false
 last_pkg=""
 line_no=0
+entry_count=0
 while IFS= read -r line || [[ -n "$line" ]]; do
     line_no=$((line_no + 1))
     # Trim leading/trailing whitespace
@@ -421,6 +429,7 @@ while IFS= read -r line || [[ -n "$line" ]]; do
         echo "[coble-recipise] Adding line to validate: $line" >&2
         echo "echo \"${line//\"/\\\"}\" >> \${CONDA_PREFIX}/bin/validate.sh" >> "$RECIPE_FILE"
     elif [[ -n "$CURRENT_SECTION" && "$line" == "-"* ]] || [[ "$CURRENT_SECTION" == "bash:"* ]]; then
+        entry_count=$((entry_count + 1))
         line="${line#- }"
         pkg_entry="${line%%#*}"  # remove comments
         pkg_entry="${pkg_entry## }"  # remove leading whitespace
@@ -852,6 +861,12 @@ while IFS= read -r line || [[ -n "$line" ]]; do
         fi
     fi
 done < "$YAML_FILE"
+# it may have emptied since the first check
+if [[ $entry_count -eq 0 ]]; then
+    echo "[coble-recipise] No packages were read from $YAML_FILE - has it finished saving? Nothing has been installed or deleted, check the file and then resume" >&2
+    echo "N"
+    exit 1
+fi
 # remove a trailing \ if needed
 remove_trailing_backslash "$RECIPE_FILE"
 echo "" >> "$RECIPE_FILE"
