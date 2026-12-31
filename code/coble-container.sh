@@ -13,7 +13,7 @@ DUAL=""
 VAL_FILE=""
 VAL_FOLDER=""
 DRY_RUN=false
-CODE_SOURCE="main"
+CODE_SOURCE=""
 SKIP_ERRORS=false
 UBUNTU="22.04"
 PLATFORM=""
@@ -32,7 +32,7 @@ OPTIONS:
     --image NAME         Name for the Docker image (default: cbl-ENV_NAME)
     --dry-run            Show the build commands without executing them
     --rebuild            Force rebuild of the Docker image without using cache
-    --code-source SOURCE Source for COBLE code: main (default) or local, or a specific SHA
+    --code-source SOURCE COBLE version used inside the container: a tag, SHA, main or local (default: the version of this coble)
     --platform PLATFORM  Build for a specific platform via buildx (e.g. linux/arm64) - delegates to coble-platform.sh
     -h, --help          Show this help message
 
@@ -201,10 +201,13 @@ LOCALDOCKERFILE="${RESULTS_DIR}/${ENV_NAME}.Dockerfile"
 DOCKERLOGFILE="${RESULTS_DIR}/${ENV_NAME}_docker_build.log"
 LOCALDEFFILE="${RESULTS_DIR}/${ENV_NAME}.def"
 SINGULARITYLOGFILE="${RESULTS_DIR}/${ENV_NAME}_singularity_build.log"
-# CODE_SOURCE is passed straight through as-is: "main" stays "main" (resolved fresh
-# by `git checkout main` at actual build time inside the container, not pinned here -
-# pinning is what passing a specific SHA is for), a SHA is used as-is, and "local" is
-# handled by staging this checkout into the build context just before the build below.
+# The default is the version of this coble, or main if it is run from a github checkout.
+# "main" is whatever is on main when the container is built, a tag or SHA is used as-is, and
+# "local" is handled by staging this checkout into the build context just before the build below.
+if [[ -z "$CODE_SOURCE" ]]; then
+    CODE_SOURCE=$(default_code_source)
+fi
+echo "[coble-container] COBLE version used inside the container: $CODE_SOURCE"
 STAGE_DIR=".coble-local-src-stage"
 
 # Only files in the current folder can be copied into a container, so copy the local coble scripts here first

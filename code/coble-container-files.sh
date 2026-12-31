@@ -31,3 +31,12 @@ write_container_file() {
         fi
     done < "$template" > "$output"
 }
+
+# the release tag of this coble, so the container is built with the same version
+default_code_source() {
+    if [[ "$(basename "$SCRIPT_DIR")" == "code" ]]; then
+        echo "main"
+    else
+        echo "v$(sed -n 's/^VERSION="\(.*\)"/\1/p' "$SCRIPT_DIR/coble")"
+    fi
+}

@@ -116,17 +116,17 @@ A few things that only apply to `--platform` builds:
 
 ## Which version of COBLE gets used inside the image
 
-The container doesn't use whatever `coble` is installed on your machine to build itself - it clones a fresh copy of the tool from GitHub *inside* the build, for both Docker and Singularity. Control which version with `--code-source`:
+The container downloads its own copy of `coble` from GitHub during the build, for both Docker and Singularity. By default this is the same version as the `coble` you are running, so conda, Docker and Singularity environments are all built by the same code. The version is printed at the start of the build, and is in the saved Dockerfile or `.def`. To use a different one, set `--code-source`:
 
 ```bash
-# Default: whatever is currently on main (resolved fresh at build time, not pinned)
+# Default: the same version as the coble you are running, eg v0.2.17
 coble build --recipe config/basic.cbl --env my-env --containers docker
 
-# Pin to an exact, reproducible version
+# A particular release or commit
 coble build --recipe config/basic.cbl --env my-env --containers docker \
---code-source 7d961deb1802e64280bfc9bd25f5042c923db975
+--code-source v0.2.17
 ```
 
-- **`main`** (the default) is *not* a pin - it resolves to whatever the current `main` branch is at the moment the build actually runs. Running the same command again next week can produce a different image. If you need exact reproducibility, pass a specific commit SHA instead - that's the only value that's actually pinned.
-- **A commit SHA** (or any real branch/tag name) checks out precisely that version. This is what you want for a container meant to reproduce a specific published result.
+- **A release tag or commit SHA** uses exactly that version, every time.
+- **`main`** is whatever is on the `main` branch when the build runs, so the same command next week can produce a different image. This is the default only if you run `coble` from a GitHub checkout, which can be ahead of the last release.
 - **`local`** is debug/dev only - it builds using the coble checkout on your own machine instead of cloning from GitHub, so you can test an in-progress change to the coble tool itself before it's pushed anywhere. Not used by the published community/CI builds, and there's no way to point it at some other local checkout - it always uses the one the `coble` command you're running lives in.
