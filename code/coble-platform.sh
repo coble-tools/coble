@@ -158,7 +158,7 @@ if [[ -z "$ENV_NAME" ]]; then
         scan_line="$(echo -e "${scan_line}" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
         if [[ "$scan_line" == "coble:"* ]]; then
             scan_section="coble"
-        elif [[ -z "$scan_line" || "$scan_line" =~ ^([a-zA-Z0-9_-]+):$ ]]; then
+        elif [[ "$scan_line" =~ ^([a-zA-Z0-9_-]+):$ ]]; then
             scan_section=""
         elif [[ "$scan_section" == "coble" && "$scan_line" == "-"* ]]; then
             scan_entry="${scan_line#- }"

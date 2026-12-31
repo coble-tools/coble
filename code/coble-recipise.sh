@@ -139,7 +139,7 @@ if [[ "$ENV_SET_BY_USER" == false && -n "$YAML_FILE" && -f "$YAML_FILE" ]]; then
         scan_line="$(echo -e "${scan_line//$NBSP/ }" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
         if [[ "$scan_line" == "coble:"* ]]; then
             scan_section="coble"
-        elif [[ -z "$scan_line" || "$scan_line" =~ ^([a-zA-Z0-9_-]+):$ ]]; then
+        elif [[ "$scan_line" =~ ^([a-zA-Z0-9_-]+):$ ]]; then
             scan_section=""
         elif [[ "$scan_section" == "coble" && "$scan_line" == "-"* ]]; then
             scan_entry="${scan_line#- }"
