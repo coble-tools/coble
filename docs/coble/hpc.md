@@ -1,12 +1,12 @@
 # Running on an HPC Cluster
 
-The COBLE recipes are siple bash scripts, and the COBLE utility can be activated in conda or used directly from git.
+The COBLE recipes are simple bash scripts, and the COBLE utility can be activated in conda or used directly from git.
 
-If using directly from git you will have a path to the coble script, if in conda the path will be in your env-path. Assume for this that the path is in the env-path and subsitute a full path if necessary.
+If using directly from git you will have a path to the coble script, if in conda the path will be in your env-path. Assume for this that the path is in the env-path and substitute a full path if necessary.
 
 ## SLURM
 
-Assuming you have a recipe file at `myrecipe.yml` and want to create a conda environemtn in the prefix locaiton `./myenv` then:
+Assuming you have a recipe file at `myrecipe.yml` and want to create a conda environment in the prefix location `./myenv` then:
 ```bash
 sbatch -o my.log -e my.err --time 12:00:00 --wrap \
 "coble build --recipe myrecipe.cbl --env ./myenv"
@@ -16,7 +16,7 @@ sbatch -o my.log -e my.err --time 12:00:00 --wrap \
 
 There is an installation in the RSE area of alma that can be accessed as follows:
 
-Assuming you want to create your cbl input file at `mycoble.cbl` and want to create a conda environemtn in the prefix location `./env-cbl` then:
+Assuming you want to create your cbl input file at `mycoble.cbl` and want to create a conda environment in the prefix location `./env-cbl` then:
 
 ```bash
 /data/rds/DIT/SCICOM/SCRSE/shared/apps/coble/code/coble \
@@ -37,7 +37,7 @@ build --recipe mycoble.cbl --env ./env-cbl"
 ```
 
 ## Community Containers at the ICR
-The containers are stored on the RSE section of RDS and can be accessed like below. Examples are given for DESeq2 and the foundation model ProvGigaPath. Note that for ProvGigaPath the container will pick the appropriate hardware depending on existing of, or suitability of, GPUs.
+The containers are stored on the RSE section of RDS and can be accessed like below. Examples are given for DESeq2 and the foundation model ProvGigaPath. Note that for ProvGigaPath the container will pick the appropriate hardware depending on existence of, or suitability of, GPUs.
 The containers open with the current working directory mapped as a read-write space to the containers `/workspace`.
 
 ### DESeq2

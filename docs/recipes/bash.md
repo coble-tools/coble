@@ -1,8 +1,8 @@
 # Bash COBLE Recipe
 
-The bash template is to demonstrate that you can free form bash as you like in the recipe file. You are best to keep the initial headers for channel and perhaps build tools if you are using a conda environment. The advanrage of keeping to the coble recipe format is that you can use the `coble build` command to create the environment, and it will track what has been installed and only install changes when you run it again. This is especially useful for large environments where you may be adding or changing a few lines at a time.
+The bash template is to demonstrate that you can free form bash as you like in the recipe file. You are best to keep the initial headers for channel and perhaps build tools if you are using a conda environment. The advantage of keeping to the coble recipe format is that you can use the `coble build` command to create the environment, and it will track what has been installed and only install changes when you run it again. This is especially useful for large environments where you may be adding or changing a few lines at a time.
 
-This example exactly replicates the `basic` recipe in bash and produces the saame environment.
+This example exactly replicates the `basic` recipe in bash and produces the same environment.
 
 ```bash
 coble template --recipe bash.cbl --flavour bash

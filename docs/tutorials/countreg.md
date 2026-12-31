@@ -177,7 +177,7 @@ Rscript -e 'install.packages("countreg", repos="https://R-Forge.R-project.org", 
 ```
 
 Keep working though these messages:
-`ERROR: dependency` add in dependency3, MBA bamlss, jjags compilation error suggests conda would be better so:
+`ERROR: dependency` add in dependency3, MBA bamlss, rjags compilation error suggests conda would be better so:
 ```yaml
 coble:
   - environment: coble-env
@@ -214,7 +214,7 @@ Run on update:
 coble build --recipe tutorials/countreg/countreg.cbl --env fix-env
 ```
 It works!  
-To be certian re-run from the beginning:
+To be certain re-run from the beginning:
 
 ```bash
 coble build --inprecipeut tutorials/countreg/countreg.cbl --env fix-env --rebuild

@@ -2,7 +2,7 @@ name: Multi-platform Build Test
 
 # Builds tests/multi/multi.cbl with the coble code in this commit:
 # 1. conda on 4 platforms
-# 2. docker and apptainer on linux, from the exact export of the conda build, then checks all three have identical packages
+# 2. docker and apptainer on linux, from the exact export of the conda build, then checks all three have identical conda, R and pip packages
 # 3. a table of the package versions on the 4 platforms, on the summary page of the run
 
 on:
@@ -62,7 +62,7 @@ jobs:
       - name: List the packages
         run: |
           conda activate multi
-          ls "$CONDA_PREFIX"/conda-meta/*.json | xargs -n1 basename | sort > tests/multi/conda_packages.txt
+          list_packages.sh > tests/multi/conda_packages.txt
           wc -l tests/multi/conda_packages.txt
 
       - name: Check the export is for this platform and has sha256
@@ -147,9 +147,8 @@ jobs:
 
       - name: Check conda, docker and apptainer have identical packages
         run: |
-          LIST='ls /opt/conda/envs/multi/conda-meta/*.json | xargs -n1 basename | sort'
-          docker run --rm cbl-multi bash -c "$LIST" > docker_packages.txt
-          apptainer exec cbl-multi.sif bash -c "$LIST" | grep '\.json$' > apptainer_packages.txt
+          docker run --rm cbl-multi bash -lic list_packages.sh > docker_packages.txt
+          apptainer exec cbl-multi.sif list_packages.sh > apptainer_packages.txt
           wc -l conda-build/conda_packages.txt docker_packages.txt apptainer_packages.txt
           diff conda-build/conda_packages.txt docker_packages.txt
           diff conda-build/conda_packages.txt apptainer_packages.txt

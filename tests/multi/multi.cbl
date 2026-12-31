@@ -21,3 +21,12 @@ conda:
 
 r-package:
   - praise
+
+bioc-package:
+  - BiocGenerics=0.52.0
+
+r-github:
+  - r-lib/prettyunits@8305a9a97d65bbbd6eb5902076bc2f3a701c43e9
+
+pip:
+  - humanize==4.17.0

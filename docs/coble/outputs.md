@@ -1,4 +1,4 @@
-# Anatomy of a the outputs of a coble build
+# Anatomy of the outputs of a coble build
 
 This page describes the files that are output as part of a coble build. Imagine we are running `COBLE` for a recipe file called `example.cbl`.
 
@@ -36,21 +36,21 @@ r-package:
 ```
 </details>
 
-When a coble build is run, coble creates a number of files and directories to manage the environment being built. For a recipe file called `my-recipe.cbl`. Some of them you can consider crucial outputs for the reprodicible environment, and some are interim files that help coble manage the build process. In order, these are:
+When a coble build is run, coble creates a number of files and directories to manage the environment being built. For a recipe file called `my-recipe.cbl`. Some of them you can consider crucial outputs for the reproducible environment, and some are interim files that help coble manage the build process. In order, these are:
 
 ## 1) example.cbl
-Yep this is the same file. It will be written back to a number if times as you build if it has find directives in it, so this file is itself the first output. When there are issues with this file that mean that the process cannot proceed you will get 2 possible messages:
+Yep this is the same file. It will be written back to a number of times as you build if it has find directives in it, so this file is itself the first output. When there are issues with this file that mean that the process cannot proceed you will get 2 possible messages:
 
 **find: directive**  
 `[coble] Finds were resolved, please check the yml input before resuming.`  
-A find directive is a powerful way of quickl;y editing a `cbl` recipe to search for a package locatrion and have the optons a variety of package managers written back in place (see the [find documentation](finding.md) for more details or the [sylver tutorial](../tutorials/sylver.md)). When finds are resolved the `cbl` is updated in place with `found|` annotation and you are prompted to check the file before resuming the build. The build cannot resume until resolved. It is important to note that the decision was made not to guess where the packages you want are, but to present you with all found options to make the edit yourself.  
+A find directive is a powerful way of quickly editing a `cbl` recipe to search for a package location and have the options from a variety of package managers written back in place (see the [find documentation](finding.md) for more details or the [sylver tutorial](../tutorials/sylver.md)). When finds are resolved the `cbl` is updated in place with `found|` annotation and you are prompted to check the file before resuming the build. The build cannot resume until resolved. It is important to note that the decision was made not to guess where the packages you want are, but to present you with all found options to make the edit yourself.  
 
 **valid `COBLE`**  
 `[coble] CBL rationalisation failed, please check the yml input before resuming.`  
-A certain amount of formatting is required, specifically the presence of the blocks, in order: `coble:`, `channels:`, `languages:`. You will be promted to fix the recipe before it can resume.  
+A certain amount of formatting is required, specifically the presence of the blocks, in order: `coble:`, `channels:`, `languages:`. You will be prompted to fix the recipe before it can resume.  
 
 ## 2) example.sh
-This is the bash script that is generated from the `cbl` file. It contains all the commands that will be run to create the environment. You can run this script directly if you want, but it is recommended to use `coble build` to ensure that the environment is created correctly with all the tracking files described here for reproduction and depency tracking. The .sh file gives you full confidence on what is taking place in the creation of yuor environment. It includes a number of additions simpified in the `cbl` file such as error checking, build tools, environment variables, channel cleaning, logging, and tracking of completed steps.
+This is the bash script that is generated from the `cbl` file. It contains all the commands that will be run to create the environment. You can run this script directly if you want, but it is recommended to use `coble build` to ensure that the environment is created correctly with all the tracking files described here for reproduction and dependency tracking. The .sh file gives you full confidence on what is taking place in the creation of your environment. It includes a number of additions simplified in the `cbl` file such as error checking, build tools, environment variables, channel cleaning, logging, and tracking of completed steps.
 
 <details>
 <summary>example.sh</summary>
@@ -110,11 +110,11 @@ Rscript -e 'install.packages("dplyr", repos="https://cloud.r-project.org", depen
 </details>
 
 ## 3) and 4) example.delta and example_my-env.done
-These files are used to track the progress of the build. The `example.delta` file contains the commands that are yet to be executed, while the `example_my-env.done` file contains the commands that have been successfully executed in that environment (there is one for each environment you build from the recipe). This allows coble to resume the build process from where it left off in case of an interruption or error. If the first time there will be no delta file, and the done file will be populated with the entire contents of the bash recipe. Subsequent amendmetns will be checked against this file and only *different* commands will be included in the `.delta` file. It is the `.delta` file that is really executed. The done file is added to as the build progresses and commands complete successfully.  
+These files are used to track the progress of the build. The `example.delta` file contains the commands that are yet to be executed, while the `example_my-env.done` file contains the commands that have been successfully executed in that environment (there is one for each environment you build from the recipe). This allows coble to resume the build process from where it left off in case of an interruption or error. The first time there will be no delta file, and the done file will be populated with the entire contents of the bash recipe. Subsequent amendments will be checked against this file and only *different* commands will be included in the `.delta` file. It is the `.delta` file that is really executed. The done file is added to as the build progresses and commands complete successfully.  
 *You do not really need  to look at these files unless you are debugging a build issue.*
 
 ## 5) and 6) stdout and stderr logs: example.log and example.err
-These files capture the standard output and standard error streams of the build process. The `example.log` file contains the standard output, while the `example.err` file contains the standard error messages. These logs are useful for debugging and tracking the progress of the build. When each command starts the logs are wiped clean and recreated, so you can use these to watch the live ongoing status of the build. Additional to the messages from the package managers themselves, `COBLE` reports on memory, swapping and time, so that you are able to track any hardware and performance probelms. Conda environments can be very memory intense so it can be fristrating to find you are chasing down the wrong kind of error!
+These files capture the standard output and standard error streams of the build process. The `example.log` file contains the standard output, while the `example.err` file contains the standard error messages. These logs are useful for debugging and tracking the progress of the build. When each command starts the logs are wiped clean and recreated, so you can use these to watch the live ongoing status of the build. Additional to the messages from the package managers themselves, `COBLE` reports on memory, swapping and time, so that you are able to track any hardware and performance problems. Conda environments can be very memory intense so it can be frustrating to find you are chasing down the wrong kind of error!
 
 <details>
 <summary>example.sh</summary>
@@ -152,7 +152,7 @@ installing to /data/scratch/DCO/DIGOPS/SCIENCOM/ralcraft/DEV/CBL/env-syed/lib/R/
 </details>
 
 ## 7) example_summary.txt
-**This is a file you will want to look at and keep**. This file provides a summary of the build process, including any errors or important information extracted from the logs. It is useful for quickly assessing the success of the build and identifying any issues that may have occurred. It tracks each line of the commands run, gives the timing for how long it took, and annotates the file with ALL the dependencies installed as a result. It is designed to parse through the log files after each package installation and extract any warnings or errors that may have occurred and summarizes them. In normal mode, any errors will cause the build process to stop with a warning to fix the poroblem, and this will be recorded here.
+**This is a file you will want to look at and keep**. This file provides a summary of the build process, including any errors or important information extracted from the logs. It is useful for quickly assessing the success of the build and identifying any issues that may have occurred. It tracks each line of the commands run, gives the timing for how long it took, and annotates the file with ALL the dependencies installed as a result. It is designed to parse through the log files after each package installation and extract any warnings or errors that may have occurred and summarizes them. In normal mode, any errors will cause the build process to stop with a warning to fix the problem, and this will be recorded here.
 
 <details>
 <summary>example_summary.txt</summary>
@@ -185,19 +185,19 @@ install: conda install -y  --no-update-deps  'r-tzdb'  'r-vroom'  'r-readr'  'r-
 ## 8) and 9) example.sh.bak example.cbl.bak
 Due to the copying over of files in place, .bak files are created as backups of the previous version of the `cbl` and `sh` files before they are overwritten. This allows you to revert to the previous version if needed. You only get one chance at this so if you repeat the command quickly you will overwrite the backup! This is unlikely to be needed except in debugging scenarios.
 
-## 10) example_freeze.cbl
-This is the frozen version of the environment. It contains all the packages and their specific versions that were installed in the environment. This file can be used to recreate the exact same environment in the future, ensuring reproducibility. It is recommended to keep this file safe as it is crucial for sharing and reproducing the environment.
+## 10) example_export.cbl
+This is the frozen version of the environment. It contains all the packages and their specific versions that were installed in the environment. This file can be used to recreate the environment with the same package versions in the future. For the exact conda builds as well, see section 11. It is recommended to keep this file safe as it is crucial for sharing and reproducing the environment.
 
-This file goes hand-in-hand with the original example.cbl coble recipe file and together they make a stronbg case for a reproducible environment. The original file gives the intent, the frozen file gives the exact result. You can think of them like the conda from-history and the environment.yaml, in this case there is also multiple package managers and changing enviforment variables, dpenedncies and channel priorities captured as part of the environment that could play a crucual role in both intent and reprocicibility.
+This file goes hand-in-hand with the original example.cbl coble recipe file and together they make a strong case for a reproducible environment. The original file gives the intent, the frozen file gives the versions that were installed. You can think of them like the conda from-history and the environment.yaml, in this case there is also multiple package managers and changing environment variables, dependencies and channel priorities captured as part of the environment that could play a crucial role in both intent and reproducibility.
 
-For results replication, the frozen environment may give the most accurate result, but in reality it may be the version rather than the channel, for example, that is the true point. It may not be the gcc compiler that matters, or it may be. SOme of this is identified in the original file.
+For results replication, the frozen environment may give the most accurate result, but in reality it may be the version rather than the channel, for example, that is the true point. It may not be the gcc compiler that matters, or it may be. Some of this is identified in the original file.
 
-For evolving lab environments, it is likely that pinned versions and channels is not preferred, and the `COBLE` recipe file is the more useful artefact to keep for this evolution and replicaiton of the lab environment for eg new starters, new versions of R, new clusters, along with the frozen recipe file to go alongside results at given times.
+For evolving lab environments, it is likely that pinned versions and channels is not preferred, and the `COBLE` recipe file is the more useful artefact to keep for this evolution and replication of the lab environment for eg new starters, new versions of R, new clusters, along with the frozen recipe file to go alongside results at given times.
 
-The frozen recipe file looks a little different as it is a moment in time, and it uses versions and channels without compromise. There is some pordering for lib files to the top and redundancy removal for repeated packages. Priority must be flexible because it has to find the specific version from the specific channel given and it can only do that if it is allowed to look down the list to the channel required rather than stop at the top one. The recipe file that is build from this has dependency loading turned off as it is assumed that all the dependencies are also specified in the file.
+The frozen recipe file looks a little different as it is a moment in time, and it uses versions and channels without compromise. There is some ordering for lib files to the top and redundancy removal for repeated packages. Priority must be flexible because it has to find the specific version from the specific channel given and it can only do that if it is allowed to look down the list to the channel required rather than stop at the top one. The recipe file that is built from this has dependency loading turned off as it is assumed that all the dependencies are also specified in the file.
 
 <details>
-<summary>example_freeze.cbl</summary>
+<summary>example_export.cbl</summary>
 ```yaml
 # COBLE:capture, (c) ICR 2026
 # Capture date: 2026-01-10
@@ -419,7 +419,7 @@ r-package:
 </details>
 
 ## 11) example_export_linux-64.cbl
-This is the export for one platform only, named after the conda platform of the environment, eg `linux-64`, `linux-aarch64` or `osx-arm64`. It is the same as the main export but each conda package also has its exact build and sha256 checksum, and it includes the few conda packages that the main export leaves out. Use it to recreate the environment exactly on the same platform. It will not usually build on a different one.
+This is the export for one platform only, named after the conda platform of the environment, eg `linux-64`, `linux-aarch64` or `osx-arm64`. It is the same as the main export but each conda package also has its exact build and sha256 checksum, and it includes the few conda packages that the main export leaves out. Use it to recreate the environment with the same conda packages on the same platform. It will not usually build on a different one.
 ```yaml
 conda:
   - tzdata=2025b=h8577fbf_1@conda-forge sha256=865716d3e2ccaca1218462645830d2370ab075a9a118c238728e1231a234bc6c

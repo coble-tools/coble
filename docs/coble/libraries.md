@@ -4,17 +4,17 @@
 
 The real work is done behind the scenes in conda, R and python, and the functions called can be controlled through `COBLE` - with simplicity and defaults being the first intention.
 
-The `COBLE` directives translate into package bash cmmands and all the details for the different languaes and how the inputs can be controlled are in the langauage specific documents.
+The `COBLE` directives translate into package bash commands and all the details for the different languages and how the inputs can be controlled are in the language specific documents.
 
 ## Controlling through conda
 Packages can be called through conda or their native package managers. Available package managers are:
 - conda
 - pip
 - cran (install.packages)
-- bioconductor (BiocManage::install)
+- bioconductor (BiocManager::install)
 
 ## Controlling through bash
-There is free-hand to use the `bash:` directve for any commands that are not yet convered or require greater control.
+There is free-hand to use the `bash:` directive for any commands that are not yet covered or require greater control.
 
 ## Finding and dating r versions
 

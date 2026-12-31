@@ -42,8 +42,8 @@ coble/code/coble -h
 You need to add the location `...coble/code` to the path or refer to the coble utility script by full or relative path.
 
 ## Community Containers
-The community docker images can be run in either docker or singualrity. Fiurst pull the image (you only need to do this once), and then you can run the image as a bash terminal with the environment ready activated.
-An example is given here for papers-DESEq2, setting it as an environment variable to maid it easy to re-use.
+The community docker images can be run in either docker or singularity. First pull the image (you only need to do this once), and then you can run the image as a bash terminal with the environment ready activated.
+An example is given here for papers-DESEq2, setting it as an environment variable to make it easy to re-use.
 ```bash
 # Docker
 COBLE_VERSION=papers-deseq2
@@ -61,6 +61,8 @@ docker://ghcr.io/coble-tools/coble:$COBLE_VERSION
 singularity shell \
 coble-$COBLE_VERSION.sif
 ```
+
+Newer releases also include a ready-made Singularity image, where the tag ends in `-sif-amd64` or `-sif-arm64`. Where available, it can be downloaded with `singularity pull` from `oras://` instead of converting the Docker image.
 
 Further information is here: [Coble Community Containers](https://coble-tools.github.io/coble/containers/community/)
 

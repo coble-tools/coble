@@ -1,11 +1,11 @@
 # Anatomy of a coble recipe file
 
-This page describes the required and optional sections and layours of a coble `.cbl` file.
+This page describes the required and optional sections and layouts of a coble `.cbl` file.
 
 The format looks like yaml, but due to most of the file being sequential and optionally repeatable, it is not valid yaml. The file uses yaml like headers to indicate sections and directives for familiarity.
 
 ## Beginning sections
-Although free bash can be used for much of the file, it is worth noting the required sections at the start of the file that are set up for the use case of creating a python and R versioned environment. To this end the required starting sections are the `coble:` directove so it knows to process the file, the `channels:` section so it knows where to find packages, and the `languages:` section so it knows which language versions to set up first. Optionally before `languages:` there can be a `flags:` section for environment variables and conda dependency inputs.
+Although free bash can be used for much of the file, it is worth noting the required sections at the start of the file that are set up for the use case of creating a python and R versioned environment. To this end the required starting sections are the `coble:` directive so it knows to process the file, the `channels:` section so it knows where to find packages, and the `languages:` section so it knows which language versions to set up first. Optionally before `languages:` there can be a `flags:` section for environment variables and conda dependency inputs.
 
 ```yaml
 coble:
@@ -77,13 +77,13 @@ flags:
   - export: VAR_NAME=VALUE
   - updates: false         
 ```
-This second set you may lay sequentially as necessary throughout the file to modify the behavior of the package managers.
-- `dependencies:` are for conda and r packagae managers. They can be set to `NA` which for R means only required dependcies not suggested, and conda means required dependencies, `true` no difference for conda, and also r suggestions,or `false` no dependencies - this is used in the frozen file for maximum reproducibility.  
+This second set you may use as necessary throughout the file to modify the behavior of the package managers.
+- `dependencies:` are for conda and r package managers. They can be set to `NA` which for R means only required dependencies not suggested, and conda means required dependencies, `true` no difference for conda, and also r suggestions,or `false` no dependencies - this is used in the frozen file for maximum reproducibility.  
 - `priority:` can be set to `flexible` (default conda priority), `strict` (strict conda priority), or `highest` (highest conda priority).
-- `channel`: sets the specifed conda channel to the top priority for the following sections.  
+- `channel`: sets the specified conda channel to the top priority for the following sections.  
 - `export`: sets environment variables inside conda using `conda env config vars set VAR_NAME=VALUE`. These will automatically be activated when activating the environment.  
 - `r-helpers`: set to `false` before `languages:` to leave out the R helper packages described above. The default is `true`.  
-- `updates`: not a recommended option, if set to it allows updates of packages. The default is false --no-update-deps' for conda installs to avoid changing the R or python versions. Note that as an automated tool choices are not given interactively.  
+- `updates`: not a recommended option, if set to it allows updates of packages. The default is false, `--no-update-deps` for conda installs to avoid changing the R or python versions. Note that as an automated tool choices are not given interactively.  
 
 #### Conditional flags
 The `export` directive can carry a `<key=value,key=value>` condition on the directive name, so it only applies on a matching machine:
@@ -106,7 +106,7 @@ Each section starts with a header indicating the package manager or type of inst
 - `r-github:` - for r packages installed from GitHub repositories, eg `owner/repo` or `owner/repo/subfolder`. Add `@` and the full 40 character commit hash to pin it. Anything else after the `@` is taken as a subfolder  
 - `r-url:` - for packages installed from any archive url (e.g., tar.gz, zip)  
 
-Note that for r-conda and bioc-conda are just a way of prepending the name with "r-" or "bioconductor-". This however is useful if trying out different package managers, it means not having to edit the package names.  
+Note that r-conda and bioc-conda are just a way of prepending the name with "r-" or "bioconductor-". This however is useful if trying out different package managers, it means not having to edit the package names.  
 
 Blank lines and comments are allowed inside a section, which only ends at the next header. `COBLE` prints a warning when there is a blank line between packages in a conda section, in case a header has been deleted by accident.  
 
@@ -135,7 +135,7 @@ pip:
 ```
 
 ### Bash
-- `bash:` - for raw bash commands to be executed. This can be after a `  -` tag or just straight after the `bash:` header as normal text. The entire block is treated as bash commands to be executed in sequence. Note that although it is raw bash `COBLE` is intended for a specified p[urpose ofcreating environments so using `ls` and `echo` could be relatively meaningless. The output files specifically parse the logs for errors and package installs so using bash for other purposes may confuse the outputs. However, it is useful for bespoke commands such as downloading files or running scripts that are not available via the other package managers.]
+- `bash:` - for raw bash commands to be executed. This can be after a `  -` tag or just straight after the `bash:` header as normal text. The entire block is treated as bash commands to be executed in sequence. Note that although it is raw bash `COBLE` is intended for the specified purpose of creating environments so using `ls` and `echo` could be relatively meaningless. The output files specifically parse the logs for errors and package installs so using bash for other purposes may confuse the outputs. However, it is useful for bespoke commands such as downloading files or running scripts that are not available via the other package managers.
 ```yaml
 bash:  
   - wget https://example.com/somefile.tar.gz -O /path/to/destination
@@ -144,7 +144,7 @@ export VAR_NAME=VALUE
 ```
 
 ## Bash recipe file
-The coble recipe file is turned into a bash recipe file, so there is no doubt for you at all what is being executed. This recipe file is executed line by line. When you make changes to the environment a delta file is created, so olnly different lines are executed. This is for the use case of creating and adapting an environment over time and ensuring it remains tracked. This is similar to `from-history` in conda, but more explicit and transparent as it is literal bash comamands, and it is handling bash and miced packages.
+The coble recipe file is turned into a bash recipe file, so there is no doubt for you at all what is being executed. This recipe file is executed line by line. When you make changes to the environment a delta file is created, so only different lines are executed. This is for the use case of creating and adapting an environment over time and ensuring it remains tracked. This is similar to `from-history` in conda, but more explicit and transparent as it is literal bash commands, and it is handling bash and mixed packages.
 
 For a coble recipe file like this:
 <details>

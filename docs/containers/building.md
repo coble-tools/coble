@@ -7,7 +7,7 @@ coble build --recipe config/basic.cbl \
 --env my-env \
 --containers docker,singularity
 ```
-As many installations use [GitHub API authntication](https://github.com/settings/tokens), it is recommended to have a GITHUB_PAT environment variable set up. It will be automatically passed into the builds as a build secret to ensure API authentication where needed, and is not stored in the image. You can set this in your .bashrc in the usual way after creating the PAT in github from settings (see [Tokens](../coble/tokens.md)):
+As many installations use [GitHub API authentication](https://github.com/settings/tokens), it is recommended to have a GITHUB_PAT environment variable set up. It will be automatically passed into the builds as a build secret to ensure API authentication where needed, and is not stored in the image. You can set this in your .bashrc in the usual way after creating the PAT in github from settings (see [Tokens](../coble/tokens.md)):
 ```text
 export GITHUB_PAT="ghp_*******************************"
 ```
@@ -26,7 +26,7 @@ The results are the images, and a record next to your recipe of exactly how each
 
 If something you ask for is not installed, or Docker is not running, `COBLE` says so and stops before anything is built.
 
-Once produced these images can be used directlly on the local machine or shared as files. When they are run as bash terminals the environments are pre-activated. To run them as a command line terminal with the environments activated with the recommended paramaters included to map current working directory to workspace:
+Once produced these images can be used directly on the local machine or shared as files. When they are run as bash terminals the environments are pre-activated. To run them as a command line terminal with the environments activated with the recommended parameters included to map current working directory to workspace:
 
 ```bash
 # Docker:

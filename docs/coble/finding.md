@@ -3,9 +3,9 @@
 With an example from the ICR of SYLVER: a publication from the ICR with a coherent description of the code in the [Code availability section](
 https://www.nature.com/articles/s41588-025-02108-2#code-availability).
 
-The demonstrates where those packages are and building the recipe (the goal is to build an enviroment as specified rather than run all the given code).
+This demonstrates where those packages are and building the recipe (the goal is to build an environment as specified rather than run all the given code).
 
-## Code availablility
+## Code availability
 As given in the publication [code section](https://www.nature.com/articles/s41588-025-02108-2#code-availability):
 ```text
 SYLVER and analysis code was implemented with basic R (v.3.6.0) functionality
@@ -103,7 +103,7 @@ The coble utility will exit with the message:
 [*coble] Finds were resolved, please check the yml input before resuming.
 ```
 
-It will return **IN PLACE** an updated cbl file with the best efforts it could make at finding the libraries. NOTE the importance of this as sometimes packages are archived and moved so what is correct at the time of publication may no longer hold at the time of replcaition. Specifically for example in this case R 3.6.0 was current at the time but now no longer on conda-forge.
+It will return **IN PLACE** an updated cbl file with the best efforts it could make at finding the libraries. NOTE the importance of this as sometimes packages are archived and moved so what is correct at the time of publication may no longer hold at the time of replication. Specifically for example in this case R 3.6.0 was current at the time but now no longer on conda-forge.
 
 ### 2. Perfecting the recipe input
 This is what we now have:
@@ -261,7 +261,7 @@ found|pip:
 
 ```
 
-Note it is up to you what you want and we might make some changes, so from the above find choose what you want, as per the example below, and being aware that we can't have 2 r versions for example so need to chose, and based on the paper 3.6.0 was the main version.
+Note it is up to you what you want and we might make some changes, so from the above find choose what you want, as per the example below, and being aware that we can't have 2 r versions for example so need to choose, and based on the paper 3.6.0 was the main version.
 
 <details>
 <summary>Final version: tutorials/sylver/sylver.cbl</summary>yaml

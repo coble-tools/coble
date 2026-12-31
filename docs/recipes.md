@@ -1,6 +1,6 @@
 # Writing Recipes for COBLE
 
-COBLE recipes are simple bash scripts that define the steps to build your environment. You can also use any valid bash command in a recipe, giving you full flexibility to customize your build process. The format is based on yaml and assigning the `cbl` extension a yaml association fro colour formatting makes sense, but differs from yaml in the multiplicity so the name is different. Specifically, becuase the recipe is sequential, the same section can be repeated. The yaml like headers are commands to change directive or package manager.
+COBLE recipes are simple bash scripts that define the steps to build your environment. You can also use any valid bash command in a recipe, giving you full flexibility to customize your build process. The format is based on yaml and assigning the `cbl` extension a yaml association for colour formatting makes sense, but differs from yaml in the multiplicity so the name is different. Specifically, because the recipe is sequential, the same section can be repeated. The yaml like headers are commands to change directive or package manager.
 
 ## Recipe generation
 

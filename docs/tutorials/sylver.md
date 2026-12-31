@@ -2,14 +2,14 @@
 SYLVER is a publication from the ICR with a coherent description of the code in the [Code availability section](
 https://www.nature.com/articles/s41588-025-02108-2#code-availability).  
 
-The tutorial takes you through finding where those packages are and building the recipe (the goal is to build an enviroment as specified rather than run all the given code).  
+The tutorial takes you through finding where those packages are and building the recipe (the goal is to build an environment as specified rather than run all the given code).  
 
 <!-- 
 # Test links
 [![Video](https://img.youtube.com/vi/LJjvqBXqidI/default.jpg)](https://www.youtube.com/watch?v=LJjvqBXqidI&list=PLKk58i7WAwK7gj3oZLR9MKQ-qTjOT7_t2)
 -->
 
-## Code availablility
+## Code availability
 As given in the publication [code section](https://www.nature.com/articles/s41588-025-02108-2#code-availability):
 ```text
 SYLVER and analysis code was implemented with basic R (v.3.6.0) functionality 
@@ -47,12 +47,12 @@ Broad Institute’s Cancer Data Science team for these datasets
 ## Replication steps
 
 ### 1. Generate the initial recipe
-Assume you have will use e.g. `tutorials/sylver` and want to create an inital recipe at `sylver.cbl`. The recipe template uses the `find:` directive as we do not kow from the description where the package managers are.
+Assume you will use e.g. `tutorials/sylver` and want to create an initial recipe at `sylver.cbl`. The recipe template uses the `find:` directive as we do not know from the description where the package managers are.
 ```bash
 coble template --recipe tutorials/sylver/sylver.cbl --flavour find
 ```
 This has creates the `cbl` file at `sylver.cbl` with the usual beginning of channels and flags along with a large find section transcribed from the publication:
-Note that defaults is the higherst priority in the strict channel order due to decommissioned versions that are required by R-3.6.0.
+Note that defaults is the highest priority in the strict channel order due to decommissioned versions that are required by R-3.6.0.
 
 <details>
 <summary>sylver.cbl</summary>
@@ -105,7 +105,7 @@ To resolve these finds simply start to try to build the environment (choose an e
 ```bash
 coble build --recipe sylver.cbl --env my-env
 ```
-This may take some time as the find directove looks for all possible places where the libraries may reside. It will give all the options, so we will need to decide where to take them from.  
+This may take some time as the find directive looks for all possible places where the libraries may reside. It will give all the options, so we will need to decide where to take them from.  
 
 The coble utility will exit with the message:
 ```bash
@@ -113,7 +113,7 @@ The coble utility will exit with the message:
 [*coble] Finds were resolved, please check the yml input before resuming.
 ```
 
-It will return **IN PLACE** an updated cbl file with the best efforts it could make at finding the libraries. NOTE the importance of this as sometimes packages are archived and moved so what is correct at the time of publication may no longer hold at the time of replcaition. Specifically for example in this case R 3.6.0 was current at the time but now no longer on conda-forge.
+It will return **IN PLACE** an updated cbl file with the best efforts it could make at finding the libraries. NOTE the importance of this as sometimes packages are archived and moved so what is correct at the time of publication may no longer hold at the time of replication. Specifically for example in this case R 3.6.0 was current at the time but now no longer on conda-forge.
 
 ### 2. Perfecting the recipe input
 This is what we now have:
@@ -383,7 +383,7 @@ It fails :-) with the message
 Error: More than one R version specified in languages section.
 [*coble] Error in creating recipe, please correct input before resuming.
 ```
-This is the defined behaviour as we cannot have 2 different versions of R in the conda environment. Looking back at the publication, 4.1.0 is only used for cdsr_models, which we removed. Now we see it would need a seperate environment, so we will leave this for now and continue with just the 3.6.0 environment - update and re run:
+This is the defined behaviour as we cannot have 2 different versions of R in the conda environment. Looking back at the publication, 4.1.0 is only used for cdsr_models, which we removed. Now we see it would need a separate environment, so we will leave this for now and continue with just the 3.6.0 environment - update and re run:
 
 ```bash
 # Optionally pull in the ready-completed template

@@ -39,7 +39,7 @@ For conda: the build will have created a file  `codex_export.cbl` with the versi
 ```bash
 coble build --recipe codex_export.cbl --env codex-mirror
 ```
-There is also a file for the platform it was built on, eg `codex_export_linux-64.cbl`, which has the exact conda builds and sha256 checksums as well as the versions. Use this one to recreate the environment exactly on the same platform.  
+There is also a file for the platform it was built on, eg `codex_export_linux-64.cbl`, which has the exact conda builds and sha256 checksums as well as the versions. Use this one to recreate the environment with the same conda packages on the same platform.  
 
 For docker and singularity: the build will have created `codex.Dockerfile` and `codex.def` next to the recipe, with every step that was run. Or of course the images can be used directly as above.  
 The top of the Dockerfile has the command to build it again, for example:
@@ -62,7 +62,7 @@ coble build --recipe my-recipe.cbl --env my-env
 - `--containers` <docker,singularity,apptainer,conda>: default is conda, comma delim list of containers.
 - `--validate` <file>, `--val-folder` <folder>: optional script to check the environment, run with `coble validate`, and any other files it needs.
 - `--rebuild`: Delete the environment and rebuild it from scratch. Without this, `COBLE` stops if the environment already exists and it has no record of building it from this recipe.
-- `--skip-errors`: continue building even if some packages fail to install. Default behaviour os to exit and promt you to fix.
+- `--skip-errors`: continue building even if some packages fail to install. Default behaviour is to exit and prompt you to fix.
 - `--include-r-forge`: include R-Forge when looking for packages as URLs through `find:` - by default it is turned off as it is slow.
 - `--debug`: keep all interim log files.
 
@@ -81,7 +81,7 @@ coble network --frozen my-frozen-env.cbl --env my-env
 **Arguments:**  
 - `--env`: Active environment is frozen if not specified.  
 The output is to the same folder as the input, frozen, called:  
-- `<env>_network_interactive.html` : an interactive dependdency explorer. 
+- `<env>_network_interactive.html` : an interactive dependency explorer. 
 - `<env>_dependencies.txt` : the data for the dependency viewer. 
 - `<env>_network_stats.txt` : some info on the network. 
 

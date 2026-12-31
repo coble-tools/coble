@@ -6,7 +6,8 @@ import re
 import sys
 
 PLATFORMS = ["linux-64", "linux-aarch64", "osx-64", "osx-arm64"]
-R_SECTIONS = ["r-conda", "conda-r", "bioc-conda", "conda-bioc", "r-package", "package-r", "bioc-package", "package-bioc", "r-github"]
+SOURCES = {"r-package": "CRAN", "package-r": "CRAN", "bioc-package": "Bioconductor", "package-bioc": "Bioconductor", "r-github": "GitHub", "pip": "pip"}
+CONDA_PREFIXES = {"r-conda": "r-", "conda-r": "r-", "bioc-conda": "bioconductor-", "conda-bioc": "bioconductor-"}
 
 
 def main(recipe, exports, out):
@@ -28,7 +29,7 @@ def main(recipe, exports, out):
         other_rows.append(list(key) + [""] + got + [other_result(got)])
 
     failed = [r for r in recipe_rows if r[-1].startswith("FAILED")]
-    header = ["Type", "Package", "Recipe"] + PLATFORMS + ["Result"]
+    header = ["Source", "Package", "Recipe"] + PLATFORMS + ["Result"]
     write_markdown(out + ".md", header, recipe_rows, other_rows, no_export)
     write_csv(out + ".csv", header, recipe_rows + other_rows)
     print(open(out + ".md").read())
@@ -45,11 +46,16 @@ def read_cbl(path):
         if line.endswith(":") and not line.startswith("-"):
             section = line[:-1]
         elif line.startswith("-") and section not in ["coble", "channels", "flags", "bash", "validate", "comments"]:
-            name, _, version = line[1:].strip().split("@")[0].partition("=")
+            entry = line[1:].strip()
+            if section == "r-github":
+                # owner/repo@commit, the commit is compared as the version
+                name, _, version = entry.partition("@")
+            else:
+                name, _, version = entry.split("@")[0].partition("=")
             # the same tool has the platform in its name, eg gcc_impl_linux-64
             name = re.sub("_(" + "|".join(PLATFORMS) + ")$", "", name.split("/")[-1])
-            kind = "R" if section in R_SECTIONS else "pip" if section == "pip" else "conda"
-            packages[(kind, name)] = version.lstrip("=")
+            name = CONDA_PREFIXES.get(section, "") + name
+            packages[(SOURCES.get(section, "conda"), name)] = version.lstrip("=")
     return packages
 
 
@@ -88,7 +94,12 @@ def write_markdown(path, header, recipe_rows, other_rows, no_export):
 
 def table(header, rows):
     lines = [header, ["---"] * len(header)] + rows
-    return "".join("| " + " | ".join(c or "-" for c in line) + " |\n" for line in lines)
+    return "".join("| " + " | ".join(short(c) or "-" for c in line) + " |\n" for line in lines)
+
+
+# the first 7 characters of a commit, the csv has all of it
+def short(text):
+    return text[:7] if re.fullmatch("[0-9a-f]{40}", text) else text
 
 
 def write_csv(path, header, rows):

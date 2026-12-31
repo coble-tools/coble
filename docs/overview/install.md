@@ -19,9 +19,9 @@ We recommend the miniforge version in conda-forge which defaults to the conda-fo
 [install miniforge](https://github.com/conda-forge/miniforge)
 
 ## The **.bashrc**
-The utility is not tied to **conda**, you can use any executable you like by passing the --alias setting. This means that rather than handle all the possible inits for hooks for the different package managers, COBLE sources the ~./bashrc, so it is there that you need to ensure that your package manager has the necessary hooks.
+The utility is not tied to **conda**, you can use any executable you like by passing the --alias setting. This means that rather than handle all the possible inits for hooks for the different package managers, COBLE sources the ~/.bashrc, so it is there that you need to ensure that your package manager has the necessary hooks.
 
-Generally this accomplished by following the install instructions which will end up with somethin glike `conda init` and the instruction to resstart your shell.
+Generally this is accomplished by following the install instructions which will end up with something like `conda init` and the instruction to restart your shell.
 ```bash
 # In your ~/.bashrc
 # For conda and mamba installed through conda
@@ -31,7 +31,7 @@ eval "$(mamba shell hook --shell=bash)"
 # For micromamba (standalone):
 eval "$(micromamba shell hook --shell=bash)"
 ```
-Thake care that your mamba and conda init are not interactive only. This would be signalled by a block like this:
+Take care that your mamba and conda init are not interactive only. This would be signalled by a block like this:
 ```text
 # If not running interactively, don't do anything
 case $- in
