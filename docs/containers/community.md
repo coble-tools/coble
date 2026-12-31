@@ -2,7 +2,7 @@
 
 As part of the drive to make published publication environments more accessible, we include in our GitHub repo the facility to submit your own coble recipe and request a docker build to be publicly hosted on our GitHub community so it can be shared. We welcome pre-publication submissions, post-publication and common environment submissions.
 
-The procedure for submitting a request for a docker build is here: [Submit your recipe](https://github.com/coble-tools/coble/tree/main/recipes).
+The procedure for submitting a request for a docker build is here: [Submit your recipe](https://github.com/coble-tools/coble-community).
 
 The packages for the community containers can be found here [COBLE Community Containers](https://github.com/coble-tools/coble/pkgs/container/coble).
 
