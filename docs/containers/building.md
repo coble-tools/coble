@@ -7,7 +7,7 @@ coble build --recipe config/basic.cbl \
 --env my-env \
 --containers docker,singularity
 ```
-As many installations use [GitHub API authntication](https://github.com/settings/tokens), it is recommended to have a GITHUB_PAT environment variable set up. It will be automatically passed into the builds as a build secret to ensure API authentication where needed, and is not stored in the image. You can set this in your .bashrc in the usual way after creating the PAT in github from settings:
+As many installations use [GitHub API authntication](https://github.com/settings/tokens), it is recommended to have a GITHUB_PAT environment variable set up. It will be automatically passed into the builds as a build secret to ensure API authentication where needed, and is not stored in the image. You can set this in your .bashrc in the usual way after creating the PAT in github from settings (see [Tokens](../coble/tokens.md)):
 ```text
 export GITHUB_PAT="ghp_*******************************"
 ```

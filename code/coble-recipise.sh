@@ -803,8 +803,15 @@ while IFS= read -r line || [[ -n "$line" ]]; do
             fi
         elif [[ "$CURRENT_SECTION" == "pip:"* ]]; then
             pip_pkg="$pkg"
+            # remove comments, but not the #egg= part of an address
+            line="$(sed -E 's/(^|[[:space:]]+)#.*//' <<< "$line")"
+            pip_file="${line%%#*}"
+            pip_file="${pip_file%%\?*}"
             # If the package name contains 'https' and does not start with 'git', prepend 'git+'
-            if [[ "$pip_pkg" == https* && "$pip_pkg" != git+* ]]; then
+            # unless it is the address of a file to download
+            if [[ "$pip_pkg" == https* && "$pip_file" =~ \.(whl|zip|tar\.gz|tar\.bz2|tgz)$ ]]; then
+                echo "python -m pip install '${line}' $DEPS_PYTHON" >> "$RECIPE_FILE"
+            elif [[ "$pip_pkg" == https* && "$pip_pkg" != git+* ]]; then
                 echo "python -m pip install \"git+${pkg_entry}\" $DEPS_PYTHON" >> "$RECIPE_FILE"
             elif [[ "$pip_pkg" == https* ]]; then
                 echo "python -m pip install '${pkg_entry}' $DEPS_PYTHON" >> "$RECIPE_FILE"

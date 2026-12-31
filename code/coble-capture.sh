@@ -144,6 +144,9 @@ script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 echo "[coble-export] Running: conda list $ENV_FORMATTED" >&2
 conda list $ENV_FORMATTED --show-channel-urls> "$TMP_CONDA_LIST_TXT"
 
+# never write a login or token from an address into an export, eg https://oauth2:TOKEN@
+HIDE_LOGIN='s#(https?://)[^/@[:space:]]+@#\1#g'
+
 # Capture pip freeze output for provenance (e.g., GitHub installs)
 
 #echo "[coble-capture] Running: conda run $ENV_FORMATTED python -m pip freeze > $TMP_PIP_FREEZE_TXT"
@@ -151,7 +154,7 @@ echo "[coble-export] Running: conda run $ENV_FORMATTED python -m pip freeze | gr
 
 if conda run $ENV_FORMATTED python --version &> /dev/null 2>&1; then
     #conda run $ENV_FORMATTED python -m pip freeze > "$TMP_PIP_FREEZE_TXT"
-    conda run $ENV_FORMATTED conda run $ENV_FORMATTED python -m pip freeze | grep -v '@ file:///home/conda/feedstock_root/build_artifacts/' > "$TMP_PIP_FREEZE_TXT"
+    conda run $ENV_FORMATTED conda run $ENV_FORMATTED python -m pip freeze | grep -v '@ file:///home/conda/feedstock_root/build_artifacts/' | sed -E "$HIDE_LOGIN" > "$TMP_PIP_FREEZE_TXT"
 else
     echo "Python not available in conda environment"
 fi
@@ -280,7 +283,12 @@ if [ -f "$TMP_PIP_FREEZE_TXT" ]; then
 			continue
 		fi
 
-		if [[ "$line" == *" @ "* ]]; then
+		# installed with pip install -e: -e git+url@commit#egg=pkg
+		# the -e has already been dropped by the echo above
+		if [[ "$line" == "git+"* ]]; then
+			path=$(sed -E -e 's/#egg=[^&]*&/#/' -e 's/#egg=.*//' <<< "$line")
+			echo -e "pip\t$path\tpip\t" >> "$TMP_AGGREGATE"
+		elif [[ "$line" == *" @ "* ]]; then
 			pkg=$(echo "$line" | cut -d' ' -f1)
 			src=$(echo "$line" | cut -d'@' -f2- | xargs)
 			path="$src"
@@ -507,7 +515,7 @@ if [[ -f "$SOURCE_RECIPE" ]]; then
 		/^bash:/ { in_bash = 1; next }
 		/^(coble|channels|flags|languages|conda|conda-r|r-conda|conda-bioc|bioc-conda|r-package|package-r|bioc-package|package-bioc|r-github|r-url|pip|find|validate|comments):/ { in_bash = 0 }
 		in_bash { sub(/^- /, ""); if ($0 != "" && $0 !~ /^#/) print "#  - " $0 }
-	' "$SOURCE_RECIPE")
+	' "$SOURCE_RECIPE" | sed -E "$HIDE_LOGIN")
 	if [[ -n "$bash_steps" ]]; then
 		echo "" >> "$AGGREGATE_TXT"
 		echo "# bash steps in the original recipe, NOT run by this export:" >> "$AGGREGATE_TXT"

@@ -108,7 +108,7 @@ check_and_print() {
             recipe_line="python -m pip install $name_ver"
             manager="pip:"
             ;;
-        "Bioconductor")
+        "Bioconductor"*)
             if [[ -n "$pkg_ver" ]]; then
                 #recipe_line="Rscript -e 'BiocManager::install(\"$pkg_name\", version=\"$pkg_ver\", dependencies=TRUE)'"
                 recipe_line="Rscript -e 'remotes::install_version(\"$pkg_name\", version=\"$pkg_ver\", dependencies=TRUE, repos=BiocManager::repositories())'"
@@ -287,7 +287,7 @@ for i in "${!bioc_categories[@]}"; do
   ')
   if [[ -n "$bio_line" ]]; then
     IFS=' ' read -r pkg_name pkg_ver <<< "$bio_line"
-    check_and_print "Bioconductor ($category)" "$pkg_name" "$pkg_ver" "$pkg" "$ver" "$channel"
+    check_and_print "Bioconductor ($category)" "$pkg_name" "$pkg_ver" "$pkg" "$ver" ""
   fi
 done
 
@@ -310,7 +310,7 @@ for rel in "${archive_releases[@]}"; do
   ')
   if [[ -n "$bio_line" ]]; then
     IFS=' ' read -r pkg_name pkg_ver <<< "$bio_line"
-    check_and_print "Bioconductor archive ($rel)" "$pkg_name" "$pkg_ver" "$pkg" "$ver" "$channel"
+    check_and_print "Bioconductor archive ($rel)" "$pkg_name" "$pkg_ver" "$pkg" "$ver" ""
   fi
 done
 

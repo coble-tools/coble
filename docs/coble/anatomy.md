@@ -102,7 +102,7 @@ Each section starts with a header indicating the package manager or type of inst
 - `r-package:` - for R packages installed via R's install.packages(). Note if a version is specified it automatically uses `remotes::install_version` rather than `install.packages`  
 - `bioc-conda:` - for Bioconductor packages installed via conda  
 - `bioc-package:` - for Bioconductor packages installed via BiocManager. A version, eg `limma=3.60.6`, must be the current one in the Bioconductor release, and is installed without its dependencies. Put `BiocVersion=3.19.1` first to choose the release  
-- `pip:` - for python packages installed via pip  
+- `pip:` - for python packages installed via pip. This can also be a Git address, eg `git+https://github.com/owner/repo.git@v1.0`, or the address of a `.whl`, `.zip` or `.tar.gz` file. For a private repository see [Tokens](tokens.md)  
 - `r-github:` - for r packages installed from GitHub repositories, eg `owner/repo` or `owner/repo/subfolder`. Add `@` and the full 40 character commit hash to pin it. Anything else after the `@` is taken as a subfolder  
 - `r-url:` - for packages installed from any archive url (e.g., tar.gz, zip)  
 

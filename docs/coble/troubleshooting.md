@@ -61,7 +61,7 @@ To generate a token, go to Github-Settings-Developer Settings-Personal access to
 ```bash
 export GITHUB_PAT="ghp_your-bash-token"
 ```
-When building images or conda environments, the token will be used automatically by coble to authenticate you and avoid the API limit.
+When building images or conda environments, the token will be used automatically by coble to authenticate you and avoid the API limit. See [Tokens](tokens.md) for more, including private repositories.
 
 ## GLIBC compatibility issues (HPC)
 It would be a last resoirt for me to skip a dependency I didn;t need rather than resolve it. COBLE is punitive and will fail until the error is ressolved by you one way or another (though you can choose to use the `--skip-errors` flag).

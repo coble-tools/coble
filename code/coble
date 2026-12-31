@@ -259,6 +259,15 @@ if [[ "$1" == "build" || "$1" == "update" ]]; then
 	capture_file="$RESULTS_DIR/${base_name_noext}_export.cbl"
 
 
+	# a dry run works on copies, so the real done and summary files are not changed
+	if [[ " $* " == *" --dry-run "* ]]; then
+		dry_dir=$(mktemp -d)
+		trap 'rm -f "$dry_dir"/done "$dry_dir"/summary; rmdir "$dry_dir"' EXIT
+		[[ -f "$done_recipe" ]] && cp "$done_recipe" "$dry_dir/done"
+		done_recipe="$dry_dir/done"
+		summary_file="$dry_dir/summary"
+	fi
+
     if [[ "$REBUILD_FLAG" == "--rebuild" ]]; then
 		if inside_env "$resolved_env"; then
 			echo "[coble] This coble is installed inside $resolved_env, which --rebuild would DELETE, including coble itself." >&2
