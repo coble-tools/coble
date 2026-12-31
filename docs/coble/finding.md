@@ -105,6 +105,16 @@ The coble utility will exit with the message:
 
 It will return **IN PLACE** an updated cbl file with the best efforts it could make at finding the libraries. NOTE the importance of this as sometimes packages are archived and moved so what is correct at the time of publication may no longer hold at the time of replication. Specifically for example in this case R 3.6.0 was current at the time but now no longer on conda-forge.
 
+**Packages are matched by name only. Check the source and its author, then keep one and delete the rest.** The matches can include personal copies on GitHub, or a different package with the same name. In the example below, `ggplot2` also matches a personal Python project on GitHub, and `tidyverse` matches a package on PyPI, although both are R packages.
+
+On GitHub, up to 5 R packages and 5 Python projects are listed for each name, in the order GitHub gives them:
+
+- **R packages** must have a `DESCRIPTION` file with the same package name. It can be at the top of the repository, in a folder called `r`, or in a folder with the name of the package, eg `bnprks/BPCells/r`. A package in any other folder is not found, and neither is one where the repository has a different name.
+- **Python projects** are matched by repository name only, so they may not be installable.
+- `cran/` repositories are copies of CRAN, so use `r-package:` for those instead.
+
+GitHub limits how many searches you can make in a minute, and allows more if you have a `GITHUB_PAT` (see [Tokens](tokens.md)). If a search fails, a comment in the recipe says so.
+
 ### 2. Perfecting the recipe input
 This is what we now have:
 <details>
@@ -133,6 +143,7 @@ flags:
   - channel: conda-forge
 
 find:
+# Packages are matched by name only. Check the source and its author, then keep one and delete the rest
 #   - r-base=3.6.0
 found|languages:
   - r-base=3.6.0@r

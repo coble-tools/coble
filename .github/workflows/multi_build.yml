@@ -147,7 +147,8 @@ jobs:
 
       - name: Check conda, docker and apptainer have identical packages
         run: |
-          docker run --rm cbl-multi bash -lic list_packages.sh > docker_packages.txt
+          # without the welcome banner
+          docker run --rm cbl-multi bash -lic list_packages.sh | grep -E '^(conda|R|pip) ' > docker_packages.txt
           apptainer exec cbl-multi.sif list_packages.sh > apptainer_packages.txt
           wc -l conda-build/conda_packages.txt docker_packages.txt apptainer_packages.txt
           diff conda-build/conda_packages.txt docker_packages.txt

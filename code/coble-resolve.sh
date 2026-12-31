@@ -19,6 +19,7 @@
 # Default values
 
 YAML_FILE=""
+WARNING="Packages are matched by name only. Check the source and its author, then keep one and delete the rest"
 
 # Parse named arguments
 show_help() {
@@ -123,6 +124,8 @@ while IFS= read -r origline || [[ -n "$origline" ]]; do
         IFS='=' read -r pkg_name version <<< "$pkg"
         # For flags, parse directive and value from 'directive = value' format
         if [[ "$CURRENT_SECTION" == "find:" ]]; then
+            # once per run, before the first package
+            [[ "$finds" == "N" ]] && echo "# $WARNING" >> "$YAML_FILE"
             finds=Y
             script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
             # Build arguments array
@@ -169,7 +172,8 @@ while IFS= read -r origline || [[ -n "$origline" ]]; do
     fi
 done < "$YAML_BACKUP"
 if [[ $finds == "Y" ]]; then
-    echo "[coble-resolve] Finds were resolved, please check the cbl output: $YAML_FILE" >&2
+    echo "[coble-resolve] Finds were resolved, please check the cbl output: $YAML_FINAL" >&2
+    echo "[coble-resolve] $WARNING" >&2
 else
     echo "[coble-resolve] No finds were resolved, cbl unchanged: $YAML_FILE" >&2
     echo "[coble-resolve] But find: or found| still present in file: $YAML_FILE" >&2

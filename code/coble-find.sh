@@ -123,13 +123,8 @@ check_and_print() {
             channel="r-forge"
             ;;
         "r-github")
-            recipe_line="Rscript -e 'remotes::install_github(\"$channel\", dependencies=TRUE)'"
+            recipe_line="Rscript -e 'remotes::install_github(\"$pkg_name\", dependencies=TRUE)'"
             manager="r-github:"
-            yaml_line="  - $pkg_name"
-            ;;
-        "c++-github")
-            recipe_line="Rscript -e 'remotes::install_github(\"$channel\", dependencies=TRUE)'"
-            manager="?r?c++-github:"
             yaml_line="  - $pkg_name"
             ;;
         "???-github")
@@ -138,7 +133,7 @@ check_and_print() {
             yaml_line="  - $pkg_name"
             ;;
         "python-url")
-            recipe_line="python -m pip install $channel"
+            recipe_line="python -m pip install $pkg_name"
             manager="pip:"
             yaml_line="  - $pkg_name"
             ;;
@@ -335,78 +330,53 @@ if [[ -n "$pypi" ]]; then
     check_and_print "PyPI" "$pkg" "" "$pkg" "$ver" ""
 fi
 ###################################################################
-### SEARCHING github R ######################
+### SEARCHING github ######################
 ###################################################################
-#echo "[coble-find] Checking github R" >&2
-search_github_repo() {
-  local q="$1"
-  local url="https://api.github.com/search/repositories?q=${q}+language:R"
-  echo "[coble-find] Searching url $url" >&2
-
-  # Collect all repo URLs that match
-  local results
-  results=$(curl -s "$url" \
-    | grep -o '"full_name": *"https://github.com/[^"]\+/[^"]\+"' \
-    | cut -d'"' -f4 \
-    | grep -E "/${q}$|/${q}/" \
-    | paste -sd "," -)
-
-  # Return concatenated string or empty
-  if [[ -n "$results" ]]; then
-     check_and_print "r-github" "$pkg" "" "$pkg" "" "${results}"
-  fi
+# the token goes in through a file, so it is not in the list of running programs
+github_login() {
+  [[ -n "$GITHUB_PAT" ]] && echo "header = \"Authorization: Bearer $GITHUB_PAT\""
 }
-search_github_repo $pkg
-###################################################################
-### SEARCHING github C++ ######################
-###################################################################
-#echo "[coble-find] Checking github C++" >&2
-search_github_cpp() {
+
+# prints owner/repo for each repo with exactly this name, best matches first
+github_repos() {
   local q="$1"
-  local url="https://api.github.com/search/repositories?q=${q}+language:C%2B%2B"
+  local url="https://api.github.com/search/repositories?per_page=100&q=${q}+in:name$2"
+  local answer
   echo "[coble-find] Searching url $url" >&2
-
-  # Collect all repo URLs that match
-  local results
-results=$(curl -s "$url" \
-  | grep -o '"full_name": *"[^"]\+"' \
-  | cut -d'"' -f4 \
-  | grep -E "/${q}$|/${q}/" \
-  | paste -sd "," -)
-
-  # Return concatenated string or empty
-  if [[ -n "$results" ]]; then
-     check_and_print "c++-github" "$pkg" "" "$pkg" "" "${results}"
+  answer=$(curl -s --max-time 60 -K <(github_login) "$url")
+  if [[ "$answer" != *'"total_count"'* ]]; then
+    echo "[coble-find] GitHub search failed for $q, check GITHUB_PAT is valid or try again in a minute" >&2
+    echo "# GitHub search failed for $q, check GITHUB_PAT is valid or try again in a minute" >> "$YAML_FILE"
   fi
+  echo "$answer" | grep -o '"full_name": *"[^"]*"' | cut -d'"' -f4 | grep -iE "/${q}$"
 }
-search_github_cpp $pkg
-###################################################################
-### SEARCHING github python ######################
-###################################################################
-#echo "[coble-find] Checking github python" >&2
+
+# R packages have a DESCRIPTION file with the package name, at the top or in a subfolder
+# the language is not used, as GitHub counts many R packages as C++
+search_github_r() {
+  local q="$1"
+  local repo folder found=0
+  while IFS= read -r repo; do
+    for folder in "" "/r" "/$q"; do
+      if curl -s --max-time 60 "https://raw.githubusercontent.com/$repo/HEAD$folder/DESCRIPTION" | grep -qiE "^Package:[[:space:]]*${q}[[:space:]]*$"; then
+        check_and_print "r-github" "$repo$folder" "" "$q" "" ""
+        found=$((found + 1))
+        break
+      fi
+    done
+    [[ $found -eq 5 ]] && break
+  done < <(github_repos "$q" "" | head -n 10)
+}
+search_github_r "$pkg"
+
 search_github_python() {
   local q="$1"
-  local url="https://api.github.com/search/repositories?q=${q}+language:python"
-  echo "[coble-find] Searching url $url" >&2
-  curled=$(curl -s "$url")
-  #echo "[coble-find][debug] github python search result: $curled" >&2
-
-  # Collect all repo URLs that match
-  local results
-  results=$(echo "$curled" \
-    | grep -o '"html_url": *"https://github.com/[^"]\+/[^"]\+"' \
-    | cut -d'"' -f4 \
-    | grep -E "/${q}$|/${q}/" \
-    | paste -sd "," -)
-
-  # Return concatenated string or empty
-  if [[ -n "$results" ]]; then
-     check_and_print "python-url" "$pkg" "" "$pkg" "" "${results}/archive/refs/heads/master.zip"
-  #else
-  #    echo "[coble-find] No github python repo found for $q gives $result" >&2
-  fi
+  local repo
+  while IFS= read -r repo; do
+    check_and_print "python-url" "git+https://github.com/$repo" "" "$q" "" ""
+  done < <(github_repos "$q" "+language:python" | head -n 5)
 }
-search_github_python $pkg
+search_github_python "$pkg"
 ###################################################################
 ### SEARCHING github ??? ######################
 ###################################################################
