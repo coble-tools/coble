@@ -39,7 +39,7 @@ r-package:
 When a coble build is run, coble creates a number of files and directories to manage the environment being built. For a recipe file called `my-recipe.cbl`. Some of them you can consider crucial outputs for the reproducible environment, and some are interim files that help coble manage the build process. In order, these are:
 
 ## 1) example.cbl
-Yep this is the same file. It will be written back to a number of times as you build if it has find directives in it, so this file is itself the first output. When there are issues with this file that mean that the process cannot proceed you will get 2 possible messages:
+This is the same recipe file that you started with. If it has `find:` sections, COBLE writes the results back into it, so it is also the first output. If there is a problem with it, the build stops with one of two messages:
 
 **find: directive**  
 `[coble] Finds were resolved, please check the yml input before resuming.`  

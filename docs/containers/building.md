@@ -90,7 +90,7 @@ Without `--validate`, the `validate:` section of the recipe is used if it has on
 To convert a Docker image by hand:
 ```bash
 # from a registry
-singularity build my-image.sif docker://ghcr.io/coble-tools/coble:papers-deseq2
+singularity build my-image.sif docker://ghcr.io/coble-tools/coble-papers-deseq2:latest
 # from a saved file
 singularity build cbl-my-env.sif docker-archive://cbl-my-env.tar
 ```

@@ -449,7 +449,7 @@ Put the above recipe in the `sylver.cbl` file and then run again with the same c
 ```bash
 coble build --recipe tutorials/sylver/sylver.cbl --env my-env
 ```
-It fails :-) with the message 
+The build stops with this message:
 ```text
 Error: More than one R version specified in languages section.
 [*coble] Error in creating recipe, please correct input before resuming.

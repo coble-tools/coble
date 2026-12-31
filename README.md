@@ -42,27 +42,27 @@ coble/code/coble -h
 You need to add the location `...coble/code` to the path or refer to the coble utility script by full or relative path.
 
 ## Community Containers
-The community docker images can be run in either docker or singularity. First pull the image (you only need to do this once), and then you can run the image as a bash terminal with the environment ready activated.
+The community images are available for docker and singularity. First pull the image (you only need to do this once), and then you can run the image as a bash terminal with the environment ready activated.
 An example is given here for papers-DESEq2, setting it as an environment variable to make it easy to re-use.
 ```bash
 # Docker
-COBLE_VERSION=papers-deseq2
+COBLE_IMAGE=coble-papers-deseq2
 docker pull \
-ghcr.io/coble-tools/coble:$COBLE_VERSION
+ghcr.io/coble-tools/$COBLE_IMAGE:latest
 
 docker run --rm -it -v .:/workspace -w /workspace \
-ghcr.io/coble-tools/coble:$COBLE_VERSION
+ghcr.io/coble-tools/$COBLE_IMAGE:latest
 
 # Singularity
-singularity build \
-coble-$COBLE_VERSION.sif \
-docker://ghcr.io/coble-tools/coble:$COBLE_VERSION
+singularity pull \
+$COBLE_IMAGE.sif \
+oras://ghcr.io/coble-tools/$COBLE_IMAGE-sif:latest
 
 singularity shell \
-coble-$COBLE_VERSION.sif
+$COBLE_IMAGE.sif
 ```
 
-Newer releases also include a ready-made Singularity image, where the tag ends in `-sif-amd64` or `-sif-arm64`. Where available, it can be downloaded with `singularity pull` from `oras://` instead of converting the Docker image.
+Packages ending in `-sif` are Singularity images for Intel/AMD, and `-sif-arm64` are for ARM clusters.
 
 Further information is here: [Coble Community Containers](https://coble-tools.github.io/coble/containers/community/)
 
