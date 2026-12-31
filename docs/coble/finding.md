@@ -107,10 +107,10 @@ It will return **IN PLACE** an updated cbl file with the best efforts it could m
 
 **Packages are matched by name only. Check the source and its author, then keep one and delete the rest.** The matches can include personal copies on GitHub, or a different package with the same name. In the example below, `ggplot2` also matches a personal Python project on GitHub, and `tidyverse` matches a package on PyPI, although both are R packages.
 
-On GitHub, up to 5 R packages and 5 Python projects are listed for each name, in the order GitHub gives them:
+On GitHub, up to 5 R packages and 5 Python projects are listed for each name, in the order GitHub gives them. The stars and the year of the last update are shown to help you choose:
 
-- **R packages** must have a `DESCRIPTION` file with the same package name. It can be at the top of the repository, in a folder called `r`, or in a folder with the name of the package, eg `bnprks/BPCells/r`. A package in any other folder is not found, and neither is one where the repository has a different name.
-- **Python projects** are matched by repository name only, so they may not be installable.
+- **R packages** must have a `DESCRIPTION` file, which every R package has. It can be at the top of the repository, in a folder called `r`, or in a folder with the name of the package, eg `bnprks/BPCells/r`. A package in any other folder is not found, and neither is one where the repository has a different name.
+- **Python projects** must have a `pyproject.toml` or `setup.py` file, which `pip` needs to install them. The name of the package itself is not checked.
 - `cran/` repositories are copies of CRAN, so use `r-package:` for those instead.
 
 GitHub limits how many searches you can make in a minute, and allows more if you have a `GITHUB_PAT` (see [Tokens](tokens.md)). If a search fails, a comment in the recipe says so.
@@ -161,6 +161,10 @@ found|r-package:
   - BiocManager@CRAN
 found|r-package:
   - BiocManager@CRAN
+found|r-github:
+  - Bioconductor/BiocManager # 83 stars, updated 2026
+found|r-github:
+  - cran/BiocManager # 0 stars, updated 2026
 
 #   - tidyverse=1.3.1
 found|conda:
@@ -171,6 +175,10 @@ found|r-package:
   - tidyverse=1.3.1@CRAN
 found|pip:
   - tidyverse
+found|r-github:
+  - tidyverse/tidyverse # 1809 stars, updated 2025
+found|r-github:
+  - juba/tidyverse # 51 stars, updated 2024
 
 #   - effsize=0.8.1
 found|conda:
@@ -179,12 +187,22 @@ found|conda:
   - r-effsize=0.8.1@r
 found|r-package:
   - effsize=0.8.1@CRAN
+found|r-github:
+  - mtorchiano/effsize # 105 stars, updated 2021
+found|r-github:
+  - cran/effsize # 0 stars, updated 2020
 
 #   - magrittr=2.0.1
 found|conda:
   - r-magrittr=2.0.1@conda-forge
 found|r-package:
   - magrittr=2.0.1@CRAN
+found|r-github:
+  - tidyverse/magrittr # 971 stars, updated 2026
+found|r-github:
+  - cran/magrittr # 3 stars, updated 2026
+found|r-github:
+  - insightdataintel/magrittr # 0 stars, updated 2021
 
 #   - tidyverse=1.3.1
 found|conda:
@@ -195,6 +213,10 @@ found|r-package:
   - tidyverse=1.3.1@CRAN
 found|pip:
   - tidyverse
+found|r-github:
+  - tidyverse/tidyverse # 1809 stars, updated 2025
+found|r-github:
+  - juba/tidyverse # 51 stars, updated 2024
 
 #   - ggplot2
 found|conda:
@@ -207,8 +229,12 @@ found|r-package:
   - ggplot2@CRAN
 found|r-package:
   - ggplot2@CRAN
+found|r-github:
+  - tidyverse/ggplot2 # 7041 stars, updated 2026
+found|r-github:
+  - cran/ggplot2 # 5 stars, updated 2026
 found|pip:
-  - ggplot2@https://github.com/Alicimo/ggplot2,https://github.com/KayRoctaidabee/ggplot2/archive/refs/heads/master.zip
+  - git+https://github.com/Alicimo/ggplot2 # 0 stars, updated 2025
 
 #   - ggrepel=0.9.1
 found|conda:
@@ -217,6 +243,10 @@ found|conda:
   - r-ggrepel=0.9.1@r
 found|r-package:
   - ggrepel=0.9.1@CRAN
+found|r-github:
+  - slowkow/ggrepel # 1265 stars, updated 2026
+found|r-github:
+  - cran/ggrepel # 1 stars, updated 2026
 
 #   - VennDiagram=1.6.20
 found|conda:
@@ -225,32 +255,58 @@ found|r-package:
   - VennDiagram=1.6.20@CRAN
 found|r-package:
   - VennDiagram=1.6.20@CRAN
+found|r-github:
+  - cran/VennDiagram # 3 stars, updated 2026
 found|pip:
-  - VennDiagram@https://github.com/leviperes/VennDiagram,https://github.com/mrForce/VennDiagram,https://github.com/Wayne-Ayers-Creech/VennDiagram/archive/refs/heads/master.zip
+  - git+https://github.com/MT286/venndiagram # 0 stars, updated 2015
 
 #   - affy=1.64.0
 found|conda:
   - bioconductor-affy=1.64.0@bioconda
-found|bioconductor:
-  - affy=1.64.0@r
+found|bioc-package:
+  - affy=1.64.0
+found|r-github:
+  - Bioconductor/affy # 0 stars, updated 2023
+found|r-github:
+  - bioconductor-source/affy # 0 stars, updated 2026
+found|pip:
+  - git+https://github.com/kayceelyoDev/Affy # 0 stars, updated 2026
 
 #   - fgsea=1.12.0
 found|conda:
   - bioconductor-fgsea=1.12.0@bioconda
-found|bioconductor:
-  - fgsea=1.12.0@r
+found|bioc-package:
+  - fgsea=1.12.0
+found|r-github:
+  - alserglab/fgsea # 466 stars, updated 2026
+found|r-github:
+  - biocpkgcontainers/fgsea # 0 stars, updated 2026
+found|r-github:
+  - bioc/fgsea # 0 stars, updated 2026
+found|r-github:
+  - xtsvm/fgsea # 0 stars, updated 2016
+found|r-github:
+  - bioconductor-source/fgsea # 0 stars, updated 2026
 
 #   - GSVA=1.34.0
 found|conda:
   - bioconductor-GSVA=1.34.0@bioconda
-found|bioconductor:
-  - GSVA=1.34.0@r
+found|bioc-package:
+  - GSVA=1.34.0
 found|pip:
   - GSVA
+found|r-github:
+  - rcastelo/GSVA # 250 stars, updated 2026
+found|r-github:
+  - bioconductor-source/GSVA # 0 stars, updated 2026
+found|pip:
+  - git+https://github.com/jason-weirather/GSVA # 14 stars, updated 2018
 
 #   - org.Hs.eg.db=3.10.0
 found|conda:
   - bioconductor-org.Hs.eg.db=3.10.0@bioconda
+found|r-github:
+  - VincentL5201/org.Hs.eg.db # 0 stars, updated 2018
 
 #   - survival=3.2-11
 found|r-package:
@@ -259,17 +315,32 @@ found|r-package:
   - survival@r-forge
 found|pip:
   - survival
+found|r-github:
+  - therneau/survival # 460 stars, updated 2026
+found|r-github:
+  - cran/survival # 20 stars, updated 2026
 found|pip:
-  - survival@https://github.com/ryu577/survival/archive/refs/heads/master.zip
+  - git+https://github.com/ryu577/survival # 37 stars, updated 2021
 
 #   - limma=3.42.2
 found|bioc-package:
-  - limma=3.42.2@r
+  - limma=3.42.2
 found|pip:
   - limma
+found|r-github:
+  - mjktfw/limma # 3 stars, updated 2015
+found|r-github:
+  - cran/limma # 14 stars, updated 2014
+found|r-github:
+  - bioc/limma # 2 stars, updated 2026
+found|r-github:
+  - gangwug/limma # 6 stars, updated 2019
 found|pip:
-  - limma@https://github.com/firoziya/limma/archive/refs/heads/master.zip
+  - git+https://github.com/firoziya/limma # 9 stars, updated 2026
 
+#   - cdsr_models
+found|r-github:
+  - broadinstitute/cdsr_models # 1 stars, updated 2022
 ```
 
 Note it is up to you what you want and we might make some changes, so from the above find choose what you want, as per the example below, and being aware that we can't have 2 r versions for example so need to choose, and based on the paper 3.6.0 was the main version.

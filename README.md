@@ -2,7 +2,7 @@
 [![Conda Version](https://img.shields.io/conda/vn/rachelsa/coble?label=coble)](https://anaconda.org/rachelsa/coble)
 [![Pytest Public](https://github.com/coble-tools/coble/actions/workflows/pytest_pub.yml/badge.svg)](https://github.com/coble-tools/coble/actions/workflows/pytest_pub.yml)
 [![Pytest Work](https://github.com/coble-tools/coble/actions/workflows/pytest_work.yml/badge.svg)](https://github.com/coble-tools/coble/actions/workflows/pytest_work.yml)
-
+[![Multi-platform Build](https://github.com/coble-tools/coble/actions/workflows/multi_build.yml/badge.svg)](https://github.com/coble-tools/coble/actions/workflows/multi_build.yml)
 
 # COBLE
 `COBLE - COnda BuiLdEr: Build and manage conda environments`  

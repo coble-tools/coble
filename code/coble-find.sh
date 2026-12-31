@@ -59,13 +59,13 @@ check_and_print() {
     local pkg_orig=$4
     local ver_orig=$5
     local channel=$6
-    local bioc_ver=$7
+    local note=$7
 
     if [[ -z "$pkg_name" ]]; then return; fi
 
     name_ver="$pkg_name"
 
-    echo "[coble-found] $source, $pkg_name, $pkg_ver, $pkg_orig, $ver_orig, $channel, $bioc_ver" >&2
+    echo "[coble-found] $source, $pkg_name, $pkg_ver, $pkg_orig, $ver_orig, $channel, $note" >&2
 
     if [[ -n "$pkg_ver" ]]; then
         echo "  $pkg_name $pkg_ver" >&2
@@ -141,6 +141,7 @@ check_and_print() {
 
 
     [[ -n "$channel" ]] && yaml_line+="@$channel"
+    [[ -n "$note" ]] && yaml_line+=" # $note"
 
     if [[ $all == false ]]; then
         #echo "$manager"
@@ -337,29 +338,37 @@ github_login() {
   [[ -n "$GITHUB_PAT" ]] && echo "header = \"Authorization: Bearer $GITHUB_PAT\""
 }
 
-# prints owner/repo for each repo with exactly this name, best matches first
+# gives up on a stuck connection after 5 seconds and tries again
+github_get() {
+  curl -s --connect-timeout 5 --max-time 60 --retry 3 --retry-max-time 60 "$@"
+}
+
+# prints owner/repo, stars and year of the last update for each repo with exactly this name, best matches first
 github_repos() {
   local q="$1"
   local url="https://api.github.com/search/repositories?per_page=100&q=${q}+in:name$2"
   local answer
   echo "[coble-find] Searching url $url" >&2
-  answer=$(curl -s --max-time 60 -K <(github_login) "$url")
+  answer=$(github_get -K <(github_login) "$url")
   if [[ "$answer" != *'"total_count"'* ]]; then
     echo "[coble-find] GitHub search failed for $q, check GITHUB_PAT is valid or try again in a minute" >&2
     echo "# GitHub search failed for $q, check GITHUB_PAT is valid or try again in a minute" >> "$YAML_FILE"
   fi
-  echo "$answer" | grep -o '"full_name": *"[^"]*"' | cut -d'"' -f4 | grep -iE "/${q}$"
+  echo "$answer" | grep -oE '"(full_name|pushed_at|stargazers_count)": *("[^"]*"|[0-9]+)' | tr -d '", ' | \
+    awk '/^full_name:/ {repo=substr($0, 11)} /^pushed_at:/ {year=substr($0, 11, 4)} /^stargazers_count:/ {print repo, substr($0, 18), year}' | \
+    grep -iE "/${q} "
 }
 
-# R packages have a DESCRIPTION file with the package name, at the top or in a subfolder
+# R packages have a DESCRIPTION file with a Package: line, at the top or in a subfolder
+# the package name in it can differ, eg cdsrmodels in broadinstitute/cdsr_models
 # the language is not used, as GitHub counts many R packages as C++
 search_github_r() {
   local q="$1"
-  local repo folder found=0
-  while IFS= read -r repo; do
+  local repo stars year folder found=0
+  while read -r repo stars year; do
     for folder in "" "/r" "/$q"; do
-      if curl -s --max-time 60 "https://raw.githubusercontent.com/$repo/HEAD$folder/DESCRIPTION" | grep -qiE "^Package:[[:space:]]*${q}[[:space:]]*$"; then
-        check_and_print "r-github" "$repo$folder" "" "$q" "" ""
+      if github_get "https://raw.githubusercontent.com/$repo/HEAD$folder/DESCRIPTION" | grep -q "^Package:"; then
+        check_and_print "r-github" "$repo$folder" "" "$q" "" "" "$stars stars, updated $year"
         found=$((found + 1))
         break
       fi
@@ -369,12 +378,20 @@ search_github_r() {
 }
 search_github_r "$pkg"
 
+# Python projects need a pyproject.toml or setup.py for pip to install them
 search_github_python() {
   local q="$1"
-  local repo
-  while IFS= read -r repo; do
-    check_and_print "python-url" "git+https://github.com/$repo" "" "$q" "" ""
-  done < <(github_repos "$q" "+language:python" | head -n 5)
+  local repo stars year file found=0
+  while read -r repo stars year; do
+    for file in pyproject.toml setup.py; do
+      if github_get -f -o /dev/null "https://raw.githubusercontent.com/$repo/HEAD/$file"; then
+        check_and_print "python-url" "git+https://github.com/$repo" "" "$q" "" "" "$stars stars, updated $year"
+        found=$((found + 1))
+        break
+      fi
+    done
+    [[ $found -eq 5 ]] && break
+  done < <(github_repos "$q" "+language:python" | head -n 10)
 }
 search_github_python "$pkg"
 ###################################################################
