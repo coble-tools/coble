@@ -95,6 +95,22 @@ Only `os=` and `arch=` keys are understood (`darwin`/`linux`, and `arm64`/`aarch
 
 Remember that a `flags:` directive only affects sections that come **after** it in the file - a `flags:` block placed after the `languages:`/package sections it's meant to affect will resolve too late to matter.
 
+#### Threads and random seeds
+Results can differ slightly when calculations are split between threads, because the numbers are added in a different order. To make results easier to repeat, set the maths libraries to one thread:
+
+```yaml
+flags:
+  - export: OMP_NUM_THREADS=1
+  - export: OPENBLAS_NUM_THREADS=1
+  - export: MKL_NUM_THREADS=1
+```
+
+They take effect whenever the environment is activated, and are saved in the export.
+
+One thread can be slower for large analyses. If you use more, report how many.
+
+COBLE does not set random seeds: set them in your analysis, for example with `set.seed(42)` in R. Some packages also have their own thread setting, and small differences between types of processor can remain.
+
 ### Package manager sections
 Each section starts with a header indicating the package manager or type of install to be done. The section header is followed by a list of packages to be installed using that package manager or method. The supported section headers are:
 - `conda:` - for conda packages  

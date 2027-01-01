@@ -11,6 +11,9 @@
 #
 #################################################################################
 
+# The active environment, before .bashrc can activate another one
+ACTIVE_ENV="$CONDA_DEFAULT_ENV"
+
 # Initialize conda - try .bashrc first, fall back to conda init
 if [ -f ~/.bashrc ]; then
     source ~/.bashrc
@@ -98,7 +101,11 @@ fi
 echo "[coble-export] Capturing conda environment to $RESULTS_DIR" >&2
 
 # Parse named arguments
-# Set ENV_FORMATTED: blank if ENV_INPUT is empty, otherwise --name ENV_INPUT
+# Use the active environment if --env is not given
+if [[ -z "$ENV_INPUT" && -n "$ACTIVE_ENV" ]]; then
+	ENV_INPUT="$ACTIVE_ENV"
+	echo "[coble-export] No --env given, using the active environment: $ENV_INPUT" >&2
+fi
 if [[ -z "$ENV_INPUT" ]]; then
 	echo "[coble-export] Please activate a conda environment or use --env to specify one." >&2
 	show_help
@@ -284,7 +291,7 @@ if [ -f "$TMP_PIP_FREEZE_TXT" ]; then
 		fi
 
 		# installed with pip install -e: -e git+url@commit#egg=pkg
-		# the -e has already been dropped by the echo above
+		line="${line#-e }"
 		if [[ "$line" == "git+"* ]]; then
 			path=$(sed -E -e 's/#egg=[^&]*&/#/' -e 's/#egg=.*//' <<< "$line")
 			echo -e "pip\t$path\tpip\t" >> "$TMP_AGGREGATE"
@@ -409,10 +416,10 @@ echo "[coble-export] Detected conda python version: $PYTHON_VERSION" >&2
 	echo -e "languages:"
     #echo -e "  - no-deps"
 	if [[ -n "$R_BASE_VERSION" ]]; then
-		echo -e "  - $R_BASE_VERSION"
+		echo -e "  - ${R_BASE_VERSION/=/==}"
 	fi
 	if [[ -n "$PYTHON_VERSION" ]]; then
-		echo -e "  - $PYTHON_VERSION"
+		echo -e "  - ${PYTHON_VERSION/=/==}"
 	fi
     # Get env vars and format for YAML
 	echo -e "flags:"
@@ -484,6 +491,10 @@ while IFS=$'\t' read -r manager pkg src path; do
 		    continue
 		fi
     fi
+	# conda reads =1.2 as anything starting with 1.2, and ==1.2 as exactly 1.2
+	if [[ "$manager" == "conda" || "$manager" == "r-conda" || "$manager" == "bioc-conda" ]]; then
+		pkg="${pkg/=/==}"
+	fi
 	outline=""
     if [[ "$src" == "pypi" || "$src" == "CRAN" || "$src" == "Bioconductor" || "$src" == "pip" ]]; then
 		echo -e "  - $pkg" >> "$AGGREGATE_TXT"
@@ -599,7 +610,9 @@ fi
 
 echo "[coble-export] Export complete. Output written to $AGGREGATE_TXT" >&2
 
-echo "[coble-export] Copying capture file to $CONDA_PREFIX/coble-recipe/${base_name_noext}_export.cbl" >&2
-cp "$AGGREGATE_TXT" "$CONDA_PREFIX/coble-recipe/${ENV_NAME}_export.cbl"
-cp "$PLATFORM_TXT" "$CONDA_PREFIX/coble-recipe/${ENV_NAME}_export_${PLATFORM}.cbl"
-
+# Only environments built by coble have this folder
+if [[ -d "$CONDA_PREFIX/coble-recipe" ]]; then
+	echo "[coble-export] Copying the exports to $CONDA_PREFIX/coble-recipe" >&2
+	cp "$AGGREGATE_TXT" "$CONDA_PREFIX/coble-recipe/${ENV_NAME}_export.cbl"
+	cp "$PLATFORM_TXT" "$CONDA_PREFIX/coble-recipe/${ENV_NAME}_export_${PLATFORM}.cbl"
+fi

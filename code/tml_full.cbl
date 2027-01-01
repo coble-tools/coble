@@ -18,6 +18,11 @@ flags:
   - compile: paths=true # true / false - adds compile tool paths only to conda env (not needed if you have the above)
   - network-viz: false # true / false - installs R packages for network visualisation of R package dependencies
   - export: VAR1=VALUE1 # sets environment variables within the conda env
+  # Use one thread for maths libraries, so that results are easier to repeat.
+  # Raise these numbers, or delete the lines, if your analysis is too slow.
+  - export: OMP_NUM_THREADS=1
+  - export: OPENBLAS_NUM_THREADS=1
+  - export: MKL_NUM_THREADS=1
   - updates: false # false / true = --no-update-deps / --update-deps or a specific flag string such as "--freeze-installed"
   - ncpus: 4 # number of cpus to use for r package installs
   - cran-repo: https://packagemanager.posit.co/cran/2020-04-01 # dated cran repo to ensure reproducibility of r package installs
