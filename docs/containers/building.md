@@ -69,14 +69,16 @@ Ubuntu 22.04 has glibc 2.35 and 24.04 has 2.39. `ldd --version` shows the versio
 
 ## Validate script
 
-This is optional, as it is for conda. `--validate` copies a script into the environment as `validate.sh`, and `--val-folder` copies any other files it needs. They are also in `/app/validate` in the image:
+This is optional, as it is for conda. `--validate` copies a script into the environment as `validate.sh`:
 ```bash
 coble build --recipe basic.cbl --env my-env --containers docker,singularity \
---validate validate/validate.sh --val-folder validate
+--validate validate/validate.sh
 
 docker run --rm cbl-my-env bash -lic validate.sh
 singularity exec cbl-my-env.sif validate.sh
 ```
+If your script needs other files, put them in a folder and add `--val-folder`, such as `--val-folder validate`. They are copied into the environment's `bin` folder, so the script can find them at `$CONDA_PREFIX/bin/`.
+
 Without `--validate`, the `validate:` section of the recipe is used if it has one.
 
 ## Singularity and Apptainer

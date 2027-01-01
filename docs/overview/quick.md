@@ -60,7 +60,8 @@ coble build --recipe my-recipe.cbl --env my-env
 --- Optional arguments:
 - `--alias` <exe>: Can pass in an alternative solver to conda eg mamba or a path.
 - `--containers` <docker,singularity,apptainer,conda>: default is conda, comma delim list of containers.
-- `--validate` <file>, `--val-folder` <folder>: optional script to check the environment, run with `coble validate`, and any other files it needs.
+- `--validate` <file>: optional script to check the environment, run with `coble validate`.
+- `--val-folder` <folder>: only needed if that script uses other files.
 - `--rebuild`: Delete the environment and rebuild it from scratch. Without this, `COBLE` stops if the environment already exists and it has no record of building it from this recipe.
 - `--skip-errors`: continue building even if some packages fail to install. Default behaviour is to exit and prompt you to fix.
 - `--include-r-forge`: include R-Forge when looking for packages as URLs through `find:` - by default it is turned off as it is slow.
