@@ -47,7 +47,7 @@ for file in "$OLD" "$NEW"; do
 	fi
 done
 
-# Writes one line for each package, setting, package listed twice or pip check problem: type, name, source, old, new, result
+# Writes one line for each package, setting, package listed twice or problem in an environment: type, name, source, old, new, result
 rows=$(awk '
 	BEGIN { OFS = "\t" }
 
@@ -241,9 +241,9 @@ rows=$(awk '
 	{ sub(/\r$/, "") }
 	/^# Platform: / { platform[f] = $3 }
 	{ sub(/^[ \t]+/, ""); sub(/[ \t]+$/, "") }
-	# the export lists the problems found by pip check as comments
-	/^# pip check, / { checked[f] = in_check = 1; next }
-	in_check && /^#  - / { problem[f, ++problems[f]] = substr($0, 6); has_problem[f, substr($0, 6)] = 1; next }
+	# the export lists the problems found by pip check and conda doctor as comments
+	/^# (pip check|conda doctor), (no )?problems found/ { tool = /^# pip/ ? "pip check" : "conda doctor"; checked[f, tool] = in_check = 1; next }
+	in_check && /^#  - / { line = tool OFS substr($0, 6); problem[f, ++problems[f]] = line; has_problem[f, line] = found[tool] = 1; next }
 	{ in_check = 0 }
 	$0 == "" || /^#/ { next }
 	/^[a-z-]+:([ \t]*#.*)?$/ { section = $0; sub(/:.*/, "", section); next }
@@ -307,8 +307,8 @@ rows=$(awk '
 
 		for (i = 1; i <= problems[1]; i++) print "check", problem[1, i], ((2, problem[1, i]) in has_problem ? "old and new" : "old")
 		for (i = 1; i <= problems[2]; i++) if (!((1, problem[2, i]) in has_problem)) print "check", problem[2, i], "new"
-		if (problems[1] + problems[2] > 0 && checked[1] != checked[2])
-			print "note", "Only the " (checked[1] ? "old" : "new") " file has a pip check, so its problems may be in both"
+		for (tool in found) if (checked[1, tool] != checked[2, tool])
+			print "note", "Only the " (checked[1, tool] ? "old" : "new") " file has a " tool " result, so its problems may be in both"
 
 		if (channel_list[1] != channel_list[2]) {
 			print "setting", "channels", channel_list[1], "only in old"
@@ -324,7 +324,7 @@ rows=$(awk '
 notes=$(awk -F'\t' '$1 == "note" { print $2 }' <<< "$rows")
 settings=$(awk -F'\t' -v OFS='\t' '$1 == "setting" { print $2, $3, $4 }' <<< "$rows")
 twice=$(awk -F'\t' -v OFS='\t' '$1 == "twice" { print $2, $3, $4 }' <<< "$rows" | LC_ALL=C sort -f)
-checks=$(awk -F'\t' -v OFS='\t' '$1 == "check" { print $2, $3 }' <<< "$rows" | LC_ALL=C sort -f)
+checks=$(awk -F'\t' -v OFS='\t' '$1 == "check" { print $2, $3, $4 }' <<< "$rows" | LC_ALL=C sort -f)
 packages=$(awk -F'\t' -v OFS='\t' '$1 == "package" { print $2, $3, $4, $5, $6 }' <<< "$rows" | LC_ALL=C sort -f)
 counts=$(awk -F'\t' '
 	$5 == "same" { same++; next }
@@ -355,7 +355,7 @@ markdown_table() {
 
 package_header=$(printf 'Package\tSource\tOld\tNew\tResult')
 twice_header=$(printf 'Listed twice\tSources\tFile')
-check_header=$(printf 'Problem\tFile')
+check_header=$(printf 'Found by\tProblem\tFile')
 setting_header=$(printf 'Section\tLine\tResult')
 
 echo ""
@@ -375,7 +375,7 @@ if [[ -n "$twice" ]]; then
 fi
 if [[ -n "$checks" ]]; then
 	echo ""
-	echo "Problems with the Python packages, from pip check:"
+	echo "Problems inside the environments, such as missing packages:"
 	printf '%s\n%s\n' "$check_header" "$checks" | print_table
 fi
 if [[ -n "$settings" ]]; then

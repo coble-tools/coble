@@ -145,7 +145,7 @@ def test_coble_compare_listed_twice(tmp_path):
     assert re.search(r'^scikit_learn +conda 1.7.2, pip 1.5.0 +old and new$', result.stdout, re.M)
 
 
-def test_coble_compare_pip_check(tmp_path):
+def test_coble_compare_environment_checks(tmp_path):
     old = tmp_path / 'old.cbl'
     new = tmp_path / 'new.cbl'
     packages = 'pip:\n  - requests==2.34.2\n\n'
@@ -153,11 +153,18 @@ def test_coble_compare_pip_check(tmp_path):
     old.write_text(packages + both)
     new.write_text(packages + both + '#  - requests 2.34.2 requires certifi, which is not installed.\n')
     result = run_coble('compare', str(old), str(new))
-    assert re.search(r'^a 1.0 requires b, which is not installed. +old and new$', result.stdout, re.M)
-    assert re.search(r'^requests 2.34.2 requires certifi, which is not installed. +new$', result.stdout, re.M)
-    # an export with no pip check cannot show that the problems are new
+    assert re.search(r'^pip check +a 1.0 requires b, which is not installed. +old and new$', result.stdout, re.M)
+    assert re.search(r'^pip check +requests 2.34.2 requires certifi, which is not installed. +new$', result.stdout, re.M)
+    # an export with no check cannot show that the problems are new
     old.write_text(packages)
-    assert 'Only the new file has a pip check' in run_coble('compare', str(old), str(new)).stdout
+    assert 'Only the new file has a pip check result' in run_coble('compare', str(old), str(new)).stdout
+
+    old.write_text(packages + '# conda doctor, no problems found\n')
+    new.write_text(packages + '# conda doctor, problems found in this environment:\n'
+                   '#  - jaxlib requires libgrpc >=1.56.2,<1.57.0a0, which conda has not installed\n')
+    result = run_coble('compare', str(old), str(new))
+    assert re.search(r'^conda doctor +jaxlib requires libgrpc .* not installed +new$', result.stdout, re.M)
+    assert 'Only the' not in result.stdout
 
 
 def test_coble_compare_same_and_invalid(tmp_path):

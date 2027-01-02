@@ -451,7 +451,7 @@ r-base     conda          4.4.1          4.4.2          version changed
 Packages are matched by name, so their order in the file does not matter. Channels, flags and `bash:` lines that are different are listed below the table.
 
 - A package that one file lists twice, for example under both `conda:` and `pip:`, is shown in its own table. Usually only one of them can be used, so check which one you need. A few are different packages with the same name, such as `igraph`.
-- Problems with the Python packages, such as a missing dependency, are listed with the file they are in. They come from `pip check`, which is run when the export is made and saved in it as a comment.
+- Problems inside the environments, such as a missing dependency, are listed with the file they are in. They come from `pip check` for Python packages and `conda doctor` for conda packages, which are run when the export is made and saved in it as comments. `conda doctor` does not count pip packages, so it can report one as missing when pip has installed it. Look first at the problems that are only in the new file.
 - Only the differences are shown. Add `--all` to list every package.
 - `--output table.md` also saves the result as a markdown table.
 - Builds and sha256 are compared when both files are platform exports for the same platform.

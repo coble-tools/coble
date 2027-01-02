@@ -152,6 +152,7 @@ script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 echo "[coble-export] Running: conda list $ENV_FORMATTED" >&2
 conda list $ENV_FORMATTED --show-channel-urls> "$TMP_CONDA_LIST_TXT"
+ENV_DIR=$(sed -n 's/^# packages in environment at \(.*\):$/\1/p' "$TMP_CONDA_LIST_TXT")
 
 # never write a login or token from an address into an export, eg https://oauth2:TOKEN@
 HIDE_LOGIN='s#(https?://)[^/@[:space:]]+@#\1#g'
@@ -159,11 +160,11 @@ HIDE_LOGIN='s#(https?://)[^/@[:space:]]+@#\1#g'
 # Capture pip freeze output for provenance (e.g., GitHub installs)
 
 #echo "[coble-capture] Running: conda run $ENV_FORMATTED python -m pip freeze > $TMP_PIP_FREEZE_TXT"
-echo "[coble-export] Running: conda run $ENV_FORMATTED python -m pip freeze | grep -v '@ file:///home/conda/feedstock_root/build_artifacts/' > $TMP_PIP_FREEZE_TXT"
+echo "[coble-export] Running: conda run $ENV_FORMATTED python -m pip freeze > $TMP_PIP_FREEZE_TXT"
 
 if conda run $ENV_FORMATTED python --version &> /dev/null 2>&1; then
     #conda run $ENV_FORMATTED python -m pip freeze > "$TMP_PIP_FREEZE_TXT"
-    conda run $ENV_FORMATTED conda run $ENV_FORMATTED python -m pip freeze | grep -v '@ file:///home/conda/feedstock_root/build_artifacts/' | sed -E "$HIDE_LOGIN" > "$TMP_PIP_FREEZE_TXT"
+    conda run $ENV_FORMATTED conda run $ENV_FORMATTED python -m pip freeze | sed -E "$HIDE_LOGIN" > "$TMP_PIP_FREEZE_TXT"
 else
     echo "Python not available in conda environment"
 fi
@@ -294,6 +295,8 @@ if [ -f "$TMP_PIP_FREEZE_TXT" ]; then
 
 		# installed with pip install -e: -e git+url@commit#egg=pkg
 		line="${line#-e }"
+		# a folder on this machine, added below with its version
+		[[ "$line" == /* || "$line" == "#"* ]] && continue
 		if [[ "$line" == "git+"* ]]; then
 			path=$(sed -E -e 's/#egg=[^&]*&/#/' -e 's/#egg=.*//' <<< "$line")
 			echo -e "pip\t$path\tpip\t" >> "$TMP_AGGREGATE"
@@ -331,6 +334,21 @@ if [ -f "$TMP_PIP_FREEZE_TXT" ]; then
 			echo -e "pip\t$pkgver\t$src\t$path" >> "$TMP_AGGREGATE"
 		fi
 	done < "$TMP_PIP_FREEZE_TXT"
+
+	# pip gives a file path, not a version, for most conda packages and for anything else installed from a file
+	# list the ones that no conda package owns, as nothing else in the export includes them
+	conda_owned=$(grep -hoE 'site-packages/[^/"]+\.(dist|egg)-info' "$ENV_DIR"/conda-meta/*.json | sort -u)
+	file_pip=$(
+		for file in "$ENV_DIR"/lib/python3*/site-packages/*.dist-info/direct_url.json; do
+			grep -qs '"file:' "$file" || continue
+			info_dir=$(dirname "$file")
+			grep -qxF "site-packages/$(basename "$info_dir")" <<< "$conda_owned" && continue
+			awk '/^Name: / && !name { name = $2 } /^Version: / && !ver { ver = $2 } END { print name "==" ver }' "$info_dir/METADATA"
+		done | sort -u
+	)
+	if [[ -n "$file_pip" ]]; then
+		awk '{ print "pip\t" $0 "\tpypi\t" }' <<< "$file_pip" >> "$TMP_AGGREGATE"
+	fi
 fi
 
 echo "[coble-export] Interim aggregated package list at $TMP_AGGREGATE"
@@ -549,6 +567,14 @@ if [[ -n "$compiled_pip" ]]; then
 	add_note '^pip:$'
 fi
 
+if [[ -n "$file_pip" ]]; then
+	{
+		echo "# These pip packages were installed from a file, not directly from PyPI, so a rebuild may not find the same version there:"
+		sed 's/^/#  - /' <<< "$file_pip"
+	} > "$TMP_NOTE_TXT"
+	add_note '^pip:$'
+fi
+
 # R packages not from conda, that have code to compile
 if [[ -f "$TMP_COMPILED_TXT" ]]; then
 	compiled_r=$(awk -F'\t' '
@@ -586,6 +612,26 @@ elif [[ "$pip_check" == *"No broken requirements"* ]]; then
 	echo "# pip check, no problems found" >> "$AGGREGATE_TXT"
 fi
 
+# The same for the conda packages, as pip check cannot see them. Only this check, as the others read every file
+conda_check=$(conda doctor -v consistency --prefix "$ENV_DIR" 2>/dev/null)
+echo "" >> "$AGGREGATE_TXT"
+if [[ "$conda_check" == *"environment is not consistent"* ]]; then
+	echo "# conda doctor, problems found in this environment:" >> "$AGGREGATE_TXT"
+	awk '
+		function tidy(s) { sub(/^.*::/, "", s); gsub(/\[(version|build)=/, " ", s); gsub(/[]"\047]/, "", s); return s }
+		/^[^ ].*:$/ { pkg = tidy($0); sub(/:$/, "", pkg); next }
+		/^  (missing|inconsistent):/ { missing = /missing/; next }
+		missing && /^ +- / { sub(/^ +- /, ""); print "#  - " pkg " requires " tidy($0) ", which conda has not installed"; next }
+		/^ +(- )?expected: / { sub(/^ +(- )?expected: /, ""); expected = tidy($0) }
+		/^ +(- )?installed: / { sub(/^ +(- )?installed: /, ""); installed = tidy($0) }
+		expected != "" && installed != "" { print "#  - " pkg " requires " expected ", but conda has installed " installed; expected = installed = "" }
+	' <<< "$conda_check" | sort -u >> "$AGGREGATE_TXT"
+elif [[ "$conda_check" == *"environment is consistent"* ]]; then
+	echo "# conda doctor, no problems found" >> "$AGGREGATE_TXT"
+else
+	echo "# conda doctor, this version of conda cannot check for missing packages" >> "$AGGREGATE_TXT"
+fi
+
 # List the bash steps of the original recipe as comments, as an export cannot reproduce them
 if [[ -z "$SOURCE_RECIPE" ]]; then
 	SOURCE_RECIPE=$(ls -t "$CONDA_PREFIX"/coble-recipe/*.cbl 2>/dev/null | grep -v "/${ENV_NAME}_export" | head -1)
@@ -608,7 +654,6 @@ echo "[coble-export] Final aggregated package list at $AGGREGATE_TXT" >&2
 
 # Second export for this platform only, with the exact conda builds
 # The platform comes from the environment, as it can differ from the machine
-ENV_DIR=$(sed -n 's/^# packages in environment at \(.*\):$/\1/p' "$TMP_CONDA_LIST_TXT")
 PLATFORM=$(cat "$ENV_DIR"/conda-meta/*.json 2>/dev/null | sed -n 's/.*"subdir": *"\([^"]*\)".*/\1/p' | grep -v noarch | head -1)
 if [[ -z "$PLATFORM" ]]; then
 	PLATFORM=$(conda config --show subdir | awk '{print $2}')
