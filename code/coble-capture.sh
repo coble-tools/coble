@@ -142,6 +142,8 @@ mkdir -p "$RESULTS_DIR"
 TMP_CONDA_LIST_TXT="$RESULTS_DIR/coble_tmp_conda-packages-$ENV_NAME.txt"
 TMP_PIP_FREEZE_TXT="$RESULTS_DIR/coble_tmp_pip-freeze-$ENV_NAME.txt"
 TMP_R_PACKAGES_TXT="$RESULTS_DIR/coble_tmp_r-packages-$ENV_NAME.txt"
+TMP_COMPILED_TXT="$RESULTS_DIR/coble_tmp_r-compiled-$ENV_NAME.txt"
+TMP_NOTE_TXT="$RESULTS_DIR/coble_tmp_note-$ENV_NAME.txt"
 TMP_AGGREGATE="$RESULTS_DIR/coble_tmp_coble-captured-$ENV_NAME.tmp"
 TMP_SORTED1="$RESULTS_DIR/coble_tmp_coble-captured-sorted1-$ENV_NAME.tmp"
 TMP_SORTED="$RESULTS_DIR/coble_tmp_coble-captured-sorted2-$ENV_NAME.tmp"
@@ -173,7 +175,7 @@ if ! conda run $ENV_FORMATTED Rscript --version &> /dev/null 2>&1; then
 	echo "    R is not available in conda environment" >&2
 else
 	RSCRIPT="$script_dir/coble-capture-r.R"
-	if conda run $ENV_FORMATTED Rscript "$RSCRIPT" "$TMP_R_PACKAGES_TXT"; then
+	if conda run $ENV_FORMATTED Rscript "$RSCRIPT" "$TMP_R_PACKAGES_TXT" "$TMP_COMPILED_TXT"; then
         echo "R script completed successfully"
     else
         echo "Rscript not found in environment" > "$TMP_R_PACKAGES_TXT"
@@ -509,6 +511,59 @@ while IFS=$'\t' read -r manager pkg src path; do
 	fi
 done < "$TMP_SORTED"
 
+# Put the note above the first section that matches
+add_note() {
+	awk -v section="$1" '
+		NR == FNR { note = note $0 "\n"; next }
+		!added && $0 ~ section { printf "%s", note; added = 1 }
+		{ print }
+	' "$TMP_NOTE_TXT" "$AGGREGATE_TXT" > "$TMP_NOTE_TXT.cbl"
+	mv "$TMP_NOTE_TXT.cbl" "$AGGREGATE_TXT"
+}
+
+# pip packages compiled on this machine are labelled linux, ready-built downloads are labelled manylinux
+compiled_pip=$(
+	for file in "$CONDA_PREFIX"/lib/python3*/site-packages/*.dist-info/WHEEL "$CONDA_PREFIX"/lib/python3*/site-packages/*.egg-info/installed-files.txt; do
+		[[ -f "$file" ]] || continue
+		info_dir=$(dirname "$file")
+		grep -qs 'file://' "$info_dir/direct_url.json" && continue
+		if [[ "$file" == *WHEEL ]]; then
+			grep -qE '^Tag: .*-linux_' "$file" && grep -qsE '^(pip|uv)$' "$info_dir/INSTALLER" || continue
+			info_file="$info_dir/METADATA"
+		else
+			# very old pip has no labels, so look for compiled files
+			grep -qE '\.so$' "$file" || continue
+			info_file="$info_dir/PKG-INFO"
+		fi
+		awk '/^Name: / && !name { name = $2 } /^Version: / && !ver { ver = $2 } END { print "#  - " name "==" ver }' "$info_file"
+	done | sort -u
+)
+if [[ -n "$compiled_pip" ]]; then
+	{
+		echo "# These pip packages were compiled when they were installed, so a rebuild may need compilers and tools such as cmake:"
+		echo "$compiled_pip"
+	} > "$TMP_NOTE_TXT"
+	add_note '^pip:$'
+fi
+
+# R packages not from conda, that have code to compile
+if [[ -f "$TMP_COMPILED_TXT" ]]; then
+	compiled_r=$(awk -F'\t' '
+		NR == FNR { needs[$1] = $2; next }
+		$1 ~ /^(r-package|bioc-package|r-github|r-url)$/ && $3 !~ /System\/Manual/ {
+			sub(/=.*/, "", $2)
+			if ($2 in needs) print "#  - " $2 (needs[$2] != "" ? ": " needs[$2] : "")
+		}
+	' "$TMP_COMPILED_TXT" "$TMP_SORTED")
+	if [[ -n "$compiled_r" ]]; then
+		{
+			echo "# These R packages have code to compile, so a rebuild on Linux needs compilers, and any system tools listed here:"
+			echo "$compiled_r"
+		} > "$TMP_NOTE_TXT"
+		add_note '^(r-package|bioc-package|r-github|r-url):$'
+	fi
+fi
+
 # Check if list has items and write out
 if [[ ${#my_find_list[@]} -gt 0 ]]; then
     echo "" >> "$AGGREGATE_TXT"
@@ -597,7 +652,7 @@ echo "[coble-export] Platform export with exact builds at $PLATFORM_TXT" >&2
 # Clean up temporary files
 if [[ $KEEP_LOGS -eq 0 ]]; then
     echo "[coble-export] Cleaning up temporary files..."
-    rm -f "$TMP_SHA_TXT" "$TMP_CONDA_LIST_TXT" "$TMP_PIP_FREEZE_TXT" "$TMP_R_PACKAGES_TXT" "$TMP_AGGREGATE" "$TMP_SORTED1" "$TMP_SORTED"
+    rm -f "$TMP_SHA_TXT" "$TMP_COMPILED_TXT" "$TMP_NOTE_TXT" "$TMP_CONDA_LIST_TXT" "$TMP_PIP_FREEZE_TXT" "$TMP_R_PACKAGES_TXT" "$TMP_AGGREGATE" "$TMP_SORTED1" "$TMP_SORTED"
 elif [[ $KEEP_LOGS -eq 1 ]]; then
     echo "[coble-export] Temporary files retained for inspection:" >&2
     echo "  $TMP_CONDA_LIST_TXT" >&2

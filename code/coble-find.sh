@@ -48,6 +48,14 @@ if [[ -z "$pkg" ]]; then
   exit 1
 fi
 
+# jax==0.4 is the same as jax=0.4
+ver="${ver#=}"
+
+# keeps the version asked for and the ones that start with it, eg 0.4 finds 0.4.14, in version order
+match_version() {
+    sort -uV | grep -E "^${ver//./\\.}([._-]|\$)"
+}
+
 echo "[coble-find] ~~~ Searching for package: $pkg (version: ${ver:-any}) ~~~" >&2
 #echo "[coble-find] ~~~ $all ~~~ $skip_variants ~~~ $YAML_FILE ~~~" >&2
 
@@ -105,8 +113,10 @@ check_and_print() {
             manager="r-package:"
             ;;
         "PyPI")
+            [[ -n "$pkg_ver" ]] && name_ver="$pkg_name==$pkg_ver"
             recipe_line="python -m pip install $name_ver"
             manager="pip:"
+            yaml_line="  - $name_ver"
             ;;
         "Bioconductor"*)
             if [[ -n "$pkg_ver" ]]; then
@@ -176,16 +186,16 @@ for variant in "${variants[@]}"; do
         for channel in bioconda conda-forge r; do
             # Query Anaconda API for all versions of this variant in the channel
             # Extract version fields from JSON
-            # Remove duplicates using sort -u
+            # Remove duplicates and put in version order using sort -uV
             versions=$(curl -s "https://api.anaconda.org/package/$channel/$variant" | \
                       grep -o '"version": *"[^"]*"' | cut -d'"' -f4 | \
-                      sort -u)
+                      sort -uV)
 
             # Continue only if versions were returned
             if [[ -n "$versions" ]]; then
-                # If a specific version was requested, filter to that version only
+                # If a version was requested, filter to that version or the ones that start with it
                 if [[ -n "$ver" ]]; then
-                    versions=$(echo "$versions" | grep -x "$ver")
+                    versions=$(echo "$versions" | match_version)
                 fi
                 # Iterate through all matching versions
                 while IFS= read -r version; do
@@ -215,42 +225,40 @@ done
 
 echo "[coble-find] Checking CRAN" >&2
 cran_line=$(curl -s https://cran.r-project.org/src/contrib/PACKAGES | \
-awk -v p="$pkg" -v v="$ver" '
+awk -v p="$pkg" '
   /^Package:/ {pkgname=$2}
-  /^Version:/ {pkgver=$2}
-  tolower(pkgname)==tolower(p) {
-    if (v=="" || tolower(pkgver)==tolower(v)) {print pkgname " " pkgver}
-  }
+  /^Version:/ && tolower(pkgname)==tolower(p) {print pkgname " " $2; exit}
 ')
-if [[ -n "$cran_line" ]]; then
-    IFS=' ' read -r pkg_name pkg_ver <<< "$cran_line"
-    check_and_print "CRAN" "$pkg_name" "$pkg_ver" "$pkg" "$ver" "CRAN"
-fi
+IFS=' ' read -r cran_name cran_ver <<< "$cran_line"
 
-for candidate in "$pkg" "$(echo $pkg | tr '[:lower:]' '[:upper:]')" "$(echo ${pkg:0:1} | tr '[:lower:]' '[:upper:]')${pkg:1}"; do
-  #echo "[coble-find] Checking CRAN archive candidate $candidate" >&2
-  url="https://cran.r-project.org/src/contrib/Archive/$candidate/"
-
-  if [[ -n "$ver" ]]; then
-    # Look for specific version in archive
-    pkg_entry=$(curl -s "$url" | grep -Eo "${candidate}_${ver}\.tar\.gz" | head -n1)
-  else
-    # Get first available version
-    pkg_entry=$(curl -s "$url" | grep -Eo '[A-Za-z0-9]+_[0-9][^"]*\.tar\.gz' | head -n1)
-  fi
-
-  if [[ -n "$pkg_entry" ]]; then
-    IFS='_' read -r pkg_name verpart <<< "$pkg_entry"
-    pkg_ver=${verpart%.tar.gz}
-
-    # Only proceed if version matches what was requested (or no version specified)
-    if [[ -z "$ver" ]] || [[ "$pkg_ver" == "$ver" ]]; then
-      check_and_print "CRAN (archive)" "$pkg_name" "$pkg_ver" "$pkg" "$ver" "CRAN"
+if [[ -n "$cran_name" && -z "$ver" ]]; then
+    check_and_print "CRAN" "$cran_name" "$cran_ver" "$pkg" "$ver" "CRAN"
+else
+    # the archive needs the exact capitals, so try the usual ones if the package is no longer on CRAN
+    if [[ -n "$cran_name" ]]; then
+        candidates=("$cran_name")
     else
-      echo "[coble-find] Skipping CRAN archive $pkg_ver (requested $ver)" >&2
+        candidates=("$pkg" "$(echo $pkg | tr '[:lower:]' '[:upper:]')" "$(echo ${pkg:0:1} | tr '[:lower:]' '[:upper:]')${pkg:1}")
     fi
-  fi
-done
+    for candidate in "${candidates[@]}"; do
+        versions=$(curl -sf "https://cran.r-project.org/src/contrib/Archive/$candidate/" | \
+                  grep -oE "\"${candidate//./\\.}_[0-9][^\"]*\.tar\.gz\"" | sed -E 's/.*_(.*)\.tar\.gz"/\1/')
+        if [[ -n "$ver" ]]; then
+            versions=$(printf '%s\n%s\n' "$versions" "$cran_ver" | match_version)
+        else
+            versions=$(echo "$versions" | sort -uV | tail -n 1)
+        fi
+        [[ -z "$versions" ]] && continue
+        while IFS= read -r version; do
+            if [[ "$version" == "$cran_ver" ]]; then
+                check_and_print "CRAN" "$candidate" "$version" "$pkg" "$ver" "CRAN"
+            else
+                check_and_print "CRAN (archive)" "$candidate" "$version" "$pkg" "$ver" "CRAN"
+            fi
+        done <<< "$versions"
+        break
+    done
+fi
 
 ###################################################################
 ### SEARCHING bioconductor ######################
@@ -313,22 +321,18 @@ done
 ###################################################################
 ### SEARCHING pypi ######################
 ###################################################################
-pypi-check() {
-    local pkg=$1
-    local code=$(curl -sL -o /dev/null -w "%{http_code}" "https://pypi.org/pypi/$pkg/json")
-    if [ "$code" = "200" ]; then
-        echo "✓ Found: https://r-forge.r-project.org/projects/${pkg}/"
-    else
-        echo ""
-    fi
-}
-
 echo "[coble-find] Checking pypi" >&2
-#pypi=$(curl -s "https://pypi.org/pypi/$pkg/json")
-pypi=$(pypi-check "$pkg")
-#echo "[coble-find][debug] pypi='$pypi'" >&2
-if [[ -n "$pypi" ]]; then
+pypi=$(curl -sfL "https://pypi.org/simple/$pkg/")
+if [[ -n "$pypi" && -z "$ver" ]]; then
     check_and_print "PyPI" "$pkg" "" "$pkg" "$ver" ""
+elif [[ -n "$pypi" ]]; then
+    # the versions come from the file names, leaving out the ones that were withdrawn
+    versions=$(echo "$pypi" | grep '<a ' | grep -v 'data-yanked' | sed -E 's/<[^>]*>//g; s/^[[:space:]]+//; s/[[:space:]]+$//' | \
+      awk '/\.whl$/ {split($0, p, "-"); print p[2]} /\.(tar\.gz|tar\.bz2|zip)$/ {sub(/\.(tar\.gz|tar\.bz2|zip)$/, ""); sub(/.*-/, ""); print}' | \
+      match_version)
+    while IFS= read -r version; do
+        [[ -n "$version" ]] && check_and_print "PyPI" "$pkg" "$version" "$pkg" "$ver" ""
+    done <<< "$versions"
 fi
 ###################################################################
 ### SEARCHING github ######################

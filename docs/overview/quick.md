@@ -75,6 +75,14 @@ coble export --frozen my-frozen-env.cbl --env my-env
 - `--env`: Active environment is frozen if not specified.
 - `--debug`: keep temporary files for each package manager for debugging.
 
+**Compare**: Show what is different between two recipe or export files
+```bash
+coble compare old_export.cbl new_export.cbl
+```
+--- Optional arguments:
+- `--all`: list the packages that are the same as well.
+- `--output` <file>: save the result as a markdown table.
+
 **Network**: Create a network dependency graph
 ```bash
 coble network --frozen my-frozen-env.cbl --env my-env

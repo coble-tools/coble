@@ -118,7 +118,8 @@ while IFS= read -r origline || [[ -n "$origline" ]]; do
         CURRENT_SECTION=""
         echo "$origline" >> "$YAML_FILE"
     elif [[ -n "$CURRENT_SECTION" && "$line" == "-"* ]]; then
-        pkg_entry="${line#- }"
+        # leave out a comment after the package
+        pkg_entry="$(sed -E 's/[[:space:]]+#.*$//' <<< "${line#- }")"
         #echo "[coble-resolve] Processing entry: $pkg_entry $CURRENT_SECTION" >&2
         IFS='@' read -r pkg src path <<< "$pkg_entry"
         IFS='=' read -r pkg_name version <<< "$pkg"

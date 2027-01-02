@@ -428,6 +428,30 @@ COBLE passes the sha256 to conda when it rebuilds, and conda will not install a 
 
 Pip and R packages that are not from conda have versions only, as they do not have conda builds or checksums.
 
+Some pip and R packages have to be compiled when they are installed, which needs compilers and sometimes tools such as `cmake`. Both exports list these in a comment above the `pip:` section and above the first R section, with the system tools that the R packages say they need. The packages themselves are still installed as normal. If one fails to build, add what it needs earlier in the recipe. Compiled pip packages can only be detected on Linux.
+
 Packages from GitHub are pinned to the commit that was installed, and `r-url:` packages keep their address. The `bash:` steps of the original recipe are listed as comments at the end of both exports, as they are not run when rebuilding from an export.
 
 Both exports are also copied into the `coble-recipe` folder of the environment.
+
+## Comparing two exports
+To see what changed between two environments, compare their exports:
+```bash
+coble compare old_export.cbl new_export.cbl
+```
+```
+Same: 212   Changed: 3   Only in old: 1   Only in new: 0
+
+Package    Source         Old            New            Result
+ggplot2    conda -> CRAN  3.5.1          3.5.2          version changed, source changed
+leidenalg  pip            0.8.10         -              only in old
+numpy      conda          2.3.5 py312_0  2.3.5 py312_1  build changed
+r-base     conda          4.4.1          4.4.2          version changed
+```
+Packages are matched by name, so their order in the file does not matter. Channels, flags and `bash:` lines that are different are listed below the table.
+
+- Only the differences are shown. Add `--all` to list every package.
+- `--output table.md` also saves the result as a markdown table.
+- Builds and sha256 are compared when both files are platform exports for the same platform.
+- It compares what the files say, not the environments, so a recipe with no version for a package shows `any`.
+- The exit code is 0 if there are no differences, 1 if there are, and 2 if the files could not be compared.

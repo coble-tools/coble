@@ -27,7 +27,7 @@ def run_coble(*args, prefix=None):
 
 def test_coble_help_lists_commands():
     result = run_coble('--help')
-    for command in ['template', 'build', 'export', 'network', 'me', 'validate']:
+    for command in ['template', 'build', 'export', 'compare', 'network', 'me', 'validate']:
         assert re.search(rf'^  {command} ', result.stdout, re.M), command
 
 
@@ -73,6 +73,62 @@ def test_coble_me_and_validate(tmp_path):
     assert 'checked' in result.stdout
     # a failed validation has to fail coble too
     assert result.returncode == 3
+
+
+OLD_EXPORT = """# COBLE:export
+channels:
+  - conda-forge
+languages:
+  - r-base=4.4.1@conda-forge
+conda:
+  - zlib=1.3.1@conda-forge
+r-conda:
+  - xml=3.99_0.17@conda-forge
+pip:
+  - leidenalg==0.8.10
+  - humanize==4.17.0
+"""
+NEW_EXPORT = """# COBLE:export
+channels:
+  - conda-forge
+languages:
+  - r-base==4.4.2@conda-forge
+r-package:
+  - XML=3.99-0.17
+conda:
+  - zlib==1.3.1@conda-forge
+pip:
+  - humanize==4.17.0
+"""
+
+
+def test_coble_compare(tmp_path):
+    old = tmp_path / 'old.cbl'
+    new = tmp_path / 'new.cbl'
+    table = tmp_path / 'table.md'
+    old.write_text(OLD_EXPORT)
+    new.write_text(NEW_EXPORT)
+    result = run_coble('compare', str(old), str(new), '--output', str(table))
+    assert result.returncode == 1
+    assert 'Same: 2   Changed: 2   Only in old: 1   Only in new: 0' in result.stdout
+    assert re.search(r'^r-base +conda +4.4.1 +4.4.2 +version changed$', result.stdout, re.M)
+    assert re.search(r'^XML +conda -> CRAN +3.99_0.17 +3.99-0.17 +source changed$', result.stdout, re.M)
+    assert re.search(r'^leidenalg +pip +0.8.10 +- +only in old$', result.stdout, re.M)
+    assert 'zlib' not in result.stdout
+    assert '| Package | Source | Old | New | Result |\n|---|---|---|---|---|\n' in table.read_text()
+
+    result = run_coble('compare', str(old), str(new), '--all')
+    assert re.search(r'^zlib .* same$', result.stdout, re.M)
+
+
+def test_coble_compare_same_and_invalid(tmp_path):
+    old = tmp_path / 'old.cbl'
+    old.write_text(OLD_EXPORT)
+    result = run_coble('compare', str(old), str(old))
+    assert result.returncode == 0
+    assert 'No differences found' in result.stdout
+    assert run_coble('compare', str(old)).returncode == 2
+    assert run_coble('compare', str(old), 'missing.cbl').returncode == 2
 
 
 def test_coble_invalid():

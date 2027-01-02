@@ -5,6 +5,19 @@ https://www.nature.com/articles/s41588-025-02108-2#code-availability).
 
 This demonstrates where those packages are and building the recipe (the goal is to build an environment as specified rather than run all the given code).
 
+## Giving a version
+You can give all or part of a version. Conda, CRAN and PyPI list the versions that start with it:
+```yaml
+find:
+  - jax=0.4
+  - jaxlib=0.4.18
+```
+Here `jax=0.4` finds 0.4.1, 0.4.14 and so on, and `jaxlib=0.4.18` finds only that version.
+
+Bioconductor needs the full version. Without a version, conda lists every version, CRAN gives the current one, or the newest archived one if the package has left CRAN, and PyPI gives only the name.
+
+A PyPI version that is listed may still not have a file for your version of Python.
+
 ## Code availability
 As given in the publication [code section](https://www.nature.com/articles/s41588-025-02108-2#code-availability):
 ```text

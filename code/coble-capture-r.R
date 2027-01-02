@@ -2,6 +2,8 @@
 conda_prefix <- Sys.getenv("CONDA_PREFIX")
 # get the first input for a file name
 output_file <- commandArgs(trailingOnly=TRUE)[1]
+# and the second for the packages with code to compile
+compiled_file <- commandArgs(trailingOnly=TRUE)[2]
 
 # Only look at packages in the conda environment
 if (conda_prefix != "") {
@@ -37,6 +39,13 @@ get_info <- function(pkg, lib) {
     }
     info
 }
+
+# The packages with C, C++ or Fortran code, and the system tools they say they need
+compiled <- installed.packages(fields="SystemRequirements")
+compiled <- compiled[compiled[, "NeedsCompilation"] %in% "yes", c("Package", "SystemRequirements"), drop=FALSE]
+compiled[is.na(compiled)] <- ""
+compiled[, 2] <- trimws(gsub("[[:space:]]+", " ", compiled[, 2]))
+write.table(compiled, file=compiled_file, row.names=FALSE, col.names=FALSE, sep="\t", quote=FALSE)
 
 # Order the packages so that each one comes after the packages it depends on
 deps <- tools::package_dependencies(ip$Package, db=installed.packages(), which=c("Depends", "Imports", "LinkingTo"))

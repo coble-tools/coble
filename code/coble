@@ -22,6 +22,7 @@ show_help() {
 	echo "  template  get a starter recipe of 5 given options"
 	echo "  build     build (--rebuild) or update the conda enviroment from the recipe input"
 	echo "  export    export the packages from an existing environment to a recipe file"
+	echo "  compare   show what is different between two recipe or export files"
 	echo "  network   generate a network graph from a frozen environment file"
 	echo "  me        find the details of a recipe from within a coble generated environment"
 	echo "  validate  run the validation script of the active environment"
@@ -31,6 +32,7 @@ show_help() {
 	echo "  $0 build --recipe my.cbl --env my-env --rebuild --skip-errors"
 	echo "  $0 build --recipe my.cbl --env my-env --containers conda,docker,singularity"
 	echo "  $0 export --frozen my.cbl --env my-env"
+	echo "  $0 compare old_export.cbl new_export.cbl"
 	echo "  $0 network --frozen my.cbl --env my-env"
 	echo "  $0 me "
 }
@@ -142,7 +144,7 @@ if [[ "$1" == "linux-deps" ]]; then
 fi
 
 # if the first command is not valid show help and exit
-valid_commands=("template" "build" "update" "contain" "capture" "network" "export" "me" "validate")
+valid_commands=("template" "build" "update" "contain" "capture" "network" "export" "compare" "me" "validate")
 if [[ ! " ${valid_commands[*]} " =~ " $1 " ]]; then
     echo "[coble] Not a valid command provided: $1." >&2
     show_help
@@ -190,6 +192,12 @@ if [[ "$1" == "validate" ]]; then
 		"$CONDA_PREFIX/bin/validate.sh"
 		exit $?
 	fi
+fi
+
+# If the first argument is 'compare', call coble-compare.sh and exit
+if [[ "$1" == "compare" ]]; then
+	"$script_dir/coble-compare.sh" "${@:2}"
+	exit $?
 fi
 
 # If the first argument is 'template', call coble-template.sh and exit
