@@ -41,6 +41,8 @@ coble build --recipe codex_export.cbl --env codex-mirror
 ```
 There is also a file for the platform it was built on, eg `codex_export_linux-64.cbl`, which has the exact conda builds and sha256 checksums as well as the versions. Use this one to recreate the environment with the same conda packages on the same platform.  
 
+To check the result, see [comparing two exports](../coble/outputs.md#comparing-two-exports).  
+
 For docker and singularity: the build will have created `codex.Dockerfile` and `codex.def` next to the recipe, with every step that was run. Or of course the images can be used directly as above.  
 The top of the Dockerfile has the command to build it again, for example:
 ```bash

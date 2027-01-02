@@ -426,10 +426,13 @@ echo "[coble-export] Detected conda python version: $PYTHON_VERSION" >&2
     # Get env vars and format for YAML
 	echo -e "flags:"
 	# on Linux the exact compiler packages are all listed below, a tools flag would add extra ones
-	if [[ -n "$COMPILE_VERSION" ]]; then
+	# on a Mac some compiler packages are left out below, so the flag is needed if there were any compilers
+	if [[ "$(uname -s)" != "Linux" ]]; then
+		if grep -qE "^conda[[:space:]](compilers|c-compiler|cxx-compiler|fortran-compiler|clang|clangxx|gfortran|(clang|clangxx|gfortran)_osx-[^=]*)=" "$TMP_AGGREGATE"; then
+			echo -e "  - compile: tools=true"
+		fi
+	elif [[ -n "$COMPILE_VERSION" ]]; then
 		echo -e "  # compiler: gcc $COMPILE_VERSION, installed from the exact packages listed below"
-	elif [[ "$(uname -s)" != "Linux" ]]; then
-		echo -e "  - compile: tools=true"
 	fi
 	echo -e "  - dependencies: false"
     echo -e "  - priority: flexible"
@@ -569,6 +572,18 @@ if [[ ${#my_find_list[@]} -gt 0 ]]; then
     echo "" >> "$AGGREGATE_TXT"
     echo "# r-package(unknown source):" >> "$AGGREGATE_TXT"
     printf '#  - %s\n' "${my_find_list[@]}" | sort >> "$AGGREGATE_TXT"
+fi
+
+# Problems the Python packages already have, as comments, so that a rebuild can be compared
+pip_check=$(PYTHONNOUSERSITE=1 conda run $ENV_FORMATTED python -m pip check 2>/dev/null)
+pip_problems=$(grep -E ' requires .*not installed| has requirement | is not supported on this platform' <<< "$pip_check" | sort -u)
+if [[ -n "$pip_problems" ]]; then
+	echo "" >> "$AGGREGATE_TXT"
+	echo "# pip check, problems found in this environment:" >> "$AGGREGATE_TXT"
+	sed 's/^/#  - /' <<< "$pip_problems" >> "$AGGREGATE_TXT"
+elif [[ "$pip_check" == *"No broken requirements"* ]]; then
+	echo "" >> "$AGGREGATE_TXT"
+	echo "# pip check, no problems found" >> "$AGGREGATE_TXT"
 fi
 
 # List the bash steps of the original recipe as comments, as an export cannot reproduce them

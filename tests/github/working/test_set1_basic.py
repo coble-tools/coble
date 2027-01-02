@@ -145,6 +145,21 @@ def test_coble_compare_listed_twice(tmp_path):
     assert re.search(r'^scikit_learn +conda 1.7.2, pip 1.5.0 +old and new$', result.stdout, re.M)
 
 
+def test_coble_compare_pip_check(tmp_path):
+    old = tmp_path / 'old.cbl'
+    new = tmp_path / 'new.cbl'
+    packages = 'pip:\n  - requests==2.34.2\n\n'
+    both = '# pip check, problems found in this environment:\n#  - a 1.0 requires b, which is not installed.\n'
+    old.write_text(packages + both)
+    new.write_text(packages + both + '#  - requests 2.34.2 requires certifi, which is not installed.\n')
+    result = run_coble('compare', str(old), str(new))
+    assert re.search(r'^a 1.0 requires b, which is not installed. +old and new$', result.stdout, re.M)
+    assert re.search(r'^requests 2.34.2 requires certifi, which is not installed. +new$', result.stdout, re.M)
+    # an export with no pip check cannot show that the problems are new
+    old.write_text(packages)
+    assert 'Only the new file has a pip check' in run_coble('compare', str(old), str(new)).stdout
+
+
 def test_coble_compare_same_and_invalid(tmp_path):
     old = tmp_path / 'old.cbl'
     old.write_text(OLD_EXPORT)

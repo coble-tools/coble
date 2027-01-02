@@ -47,7 +47,7 @@ for file in "$OLD" "$NEW"; do
 	fi
 done
 
-# Writes one line for each package, setting or package listed twice: type, name, source, old, new, result
+# Writes one line for each package, setting, package listed twice or pip check problem: type, name, source, old, new, result
 rows=$(awk '
 	BEGIN { OFS = "\t" }
 
@@ -237,10 +237,14 @@ rows=$(awk '
 		}
 	}
 
-	FNR == 1 { f++; section = "" }
+	FNR == 1 { f++; section = ""; in_check = 0 }
 	{ sub(/\r$/, "") }
 	/^# Platform: / { platform[f] = $3 }
 	{ sub(/^[ \t]+/, ""); sub(/[ \t]+$/, "") }
+	# the export lists the problems found by pip check as comments
+	/^# pip check, / { checked[f] = in_check = 1; next }
+	in_check && /^#  - / { problem[f, ++problems[f]] = substr($0, 6); has_problem[f, substr($0, 6)] = 1; next }
+	{ in_check = 0 }
 	$0 == "" || /^#/ { next }
 	/^[a-z-]+:([ \t]*#.*)?$/ { section = $0; sub(/:.*/, "", section); next }
 	section == "" || section == "coble" || section == "comments" { next }
@@ -301,6 +305,11 @@ rows=$(awk '
 			if (listed[1, key] != listed[2, key]) print "twice", twice_name[2, key], listed[2, key], "new"
 		}
 
+		for (i = 1; i <= problems[1]; i++) print "check", problem[1, i], ((2, problem[1, i]) in has_problem ? "old and new" : "old")
+		for (i = 1; i <= problems[2]; i++) if (!((1, problem[2, i]) in has_problem)) print "check", problem[2, i], "new"
+		if (problems[1] + problems[2] > 0 && checked[1] != checked[2])
+			print "note", "Only the " (checked[1] ? "old" : "new") " file has a pip check, so its problems may be in both"
+
 		if (channel_list[1] != channel_list[2]) {
 			print "setting", "channels", channel_list[1], "only in old"
 			print "setting", "channels", channel_list[2], "only in new"
@@ -315,6 +324,7 @@ rows=$(awk '
 notes=$(awk -F'\t' '$1 == "note" { print $2 }' <<< "$rows")
 settings=$(awk -F'\t' -v OFS='\t' '$1 == "setting" { print $2, $3, $4 }' <<< "$rows")
 twice=$(awk -F'\t' -v OFS='\t' '$1 == "twice" { print $2, $3, $4 }' <<< "$rows" | LC_ALL=C sort -f)
+checks=$(awk -F'\t' -v OFS='\t' '$1 == "check" { print $2, $3 }' <<< "$rows" | LC_ALL=C sort -f)
 packages=$(awk -F'\t' -v OFS='\t' '$1 == "package" { print $2, $3, $4, $5, $6 }' <<< "$rows" | LC_ALL=C sort -f)
 counts=$(awk -F'\t' '
 	$5 == "same" { same++; next }
@@ -345,6 +355,7 @@ markdown_table() {
 
 package_header=$(printf 'Package\tSource\tOld\tNew\tResult')
 twice_header=$(printf 'Listed twice\tSources\tFile')
+check_header=$(printf 'Problem\tFile')
 setting_header=$(printf 'Section\tLine\tResult')
 
 echo ""
@@ -361,6 +372,11 @@ if [[ -n "$twice" ]]; then
 	echo ""
 	echo "Listed twice in the same file, usually only one of them can be used:"
 	printf '%s\n%s\n' "$twice_header" "$twice" | print_table
+fi
+if [[ -n "$checks" ]]; then
+	echo ""
+	echo "Problems with the Python packages, from pip check:"
+	printf '%s\n%s\n' "$check_header" "$checks" | print_table
 fi
 if [[ -n "$settings" ]]; then
 	echo ""
@@ -386,6 +402,10 @@ if [[ -n "$OUTPUT" ]]; then
 		if [[ -n "$twice" ]]; then
 			echo ""
 			printf '%s\n%s\n' "$twice_header" "$twice" | markdown_table
+		fi
+		if [[ -n "$checks" ]]; then
+			echo ""
+			printf '%s\n%s\n' "$check_header" "$checks" | markdown_table
 		fi
 		if [[ -n "$settings" ]]; then
 			echo ""

@@ -435,7 +435,7 @@ Packages from GitHub are pinned to the commit that was installed, and `r-url:` p
 Both exports are also copied into the `coble-recipe` folder of the environment.
 
 ## Comparing two exports
-To see what changed between two environments, compare their exports:
+To check an environment built from an export, or to see what changed between any two, compare their exports:
 ```bash
 coble compare old_export.cbl new_export.cbl
 ```
@@ -451,6 +451,7 @@ r-base     conda          4.4.1          4.4.2          version changed
 Packages are matched by name, so their order in the file does not matter. Channels, flags and `bash:` lines that are different are listed below the table.
 
 - A package that one file lists twice, for example under both `conda:` and `pip:`, is shown in its own table. Usually only one of them can be used, so check which one you need. A few are different packages with the same name, such as `igraph`.
+- Problems with the Python packages, such as a missing dependency, are listed with the file they are in. They come from `pip check`, which is run when the export is made and saved in it as a comment.
 - Only the differences are shown. Add `--all` to list every package.
 - `--output table.md` also saves the result as a markdown table.
 - Builds and sha256 are compared when both files are platform exports for the same platform.
