@@ -450,6 +450,7 @@ r-base     conda          4.4.1          4.4.2          version changed
 ```
 Packages are matched by name, so their order in the file does not matter. Channels, flags and `bash:` lines that are different are listed below the table.
 
+- A package that one file lists twice, for example under both `conda:` and `pip:`, is shown in its own table. Usually only one of them can be used, so check which one you need. A few are different packages with the same name, such as `igraph`.
 - Only the differences are shown. Add `--all` to list every package.
 - `--output table.md` also saves the result as a markdown table.
 - Builds and sha256 are compared when both files are platform exports for the same platform.

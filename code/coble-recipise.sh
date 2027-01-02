@@ -210,6 +210,8 @@ UPDATE_R="default"
 #UPDATE_BIOC="TRUE"
 NCPUS="1"
 DEPS_CONDA="--no-update-deps"
+# for the conda sections, only set by dependencies: false
+NO_DEPS_CONDA=""
 DEPS_PYTHON=""
 DEPS_R="NA"
 PRIORITY="strict"
@@ -416,7 +418,7 @@ while IFS= read -r line || [[ -n "$line" ]]; do
             VALIDATED=true
         fi
         if [[ "$line" == *conda* ]]; then
-          echo "${CONDA_ALIAS} install -y --solver=${SOLVER} ${UPDATE_CONDA} \\" >> "$RECIPE_FILE"
+          echo "${CONDA_ALIAS} install -y --solver=${SOLVER} ${NO_DEPS_CONDA:-$UPDATE_CONDA} \\" >> "$RECIPE_FILE"
         fi
     # any other bare "word:" line is an unhandled/unknown section - a recipe is
     # meant to be reproduced exactly, so refuse to silently drop part of it
@@ -509,16 +511,19 @@ while IFS= read -r line || [[ -n "$line" ]]; do
             if [[ "${directive_lower}" == "dependencies" && "$value_lower" == "true" ]]; then
                 echo "# Flag: Directive: $directive, Value: $value_lower" >> "$RECIPE_FILE"
                 DEPS_CONDA=""
+                NO_DEPS_CONDA=""
                 DEPS_PYTHON=""
                 DEPS_R="TRUE"
             elif [[ "${directive_lower}" == "dependencies" && "$value_lower" == "false" ]]; then
                 echo "# Flag: Directive: $directive, Value: $value_lower" >> "$RECIPE_FILE"
                 DEPS_CONDA="--no-deps"
+                NO_DEPS_CONDA="--no-deps"
                 DEPS_PYTHON="--no-deps"
                 DEPS_R="FALSE"
             elif [[ "${directive_lower}" == "dependencies" && "$value_lower" == "na" ]]; then
                 echo "# Flag: Directive: $directive, Value: $value_lower" >> "$RECIPE_FILE"
                 DEPS_CONDA=""
+                NO_DEPS_CONDA=""
                 DEPS_PYTHON=""
                 DEPS_R="NA"
             elif [[ "${directive_lower}" == "export" ]]; then

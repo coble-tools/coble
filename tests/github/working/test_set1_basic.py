@@ -102,6 +102,17 @@ pip:
 """
 
 
+def test_coble_dependencies_false_reaches_conda(tmp_path):
+    for value, option in [('false', '--no-deps'), ('NA', '--no-update-deps')]:
+        recipe = tmp_path / 'deps.cbl'
+        script = tmp_path / 'deps.sh'
+        recipe.write_text('coble:\n  - environment: x\nchannels:\n  - conda-forge\nlanguages:\n  - python=3.12\n'
+                          f'flags:\n  - dependencies: {value}\nconda:\n  - zlib==1.3.1\n')
+        subprocess.run(['bash', 'code/coble-recipise.sh', '--recipe', str(recipe), '--env', 'x',
+                        '--output', str(script), '--outdir', str(tmp_path)], cwd=cwd, check=True, capture_output=True)
+        assert re.search(rf'^conda install .* {option} \\\n'.replace('conda', r'\S*conda', 1) + 'zlib==1.3.1', script.read_text(), re.M)
+
+
 def test_coble_compare(tmp_path):
     old = tmp_path / 'old.cbl'
     new = tmp_path / 'new.cbl'
@@ -119,6 +130,19 @@ def test_coble_compare(tmp_path):
 
     result = run_coble('compare', str(old), str(new), '--all')
     assert re.search(r'^zlib .* same$', result.stdout, re.M)
+
+
+def test_coble_compare_listed_twice(tmp_path):
+    old = tmp_path / 'old.cbl'
+    new = tmp_path / 'new.cbl'
+    old.write_text('pip:\n  - scikit_learn==1.5.0\n')
+    new.write_text('conda:\n  - scikit-learn=1.7.2@conda-forge\npip:\n  - scikit_learn==1.5.0\n')
+    result = run_coble('compare', str(old), str(new))
+    assert re.search(r'^scikit_learn +conda 1.7.2, pip 1.5.0 +new$', result.stdout, re.M)
+    # it is not a difference if both files have it
+    result = run_coble('compare', str(new), str(new))
+    assert result.returncode == 0
+    assert re.search(r'^scikit_learn +conda 1.7.2, pip 1.5.0 +old and new$', result.stdout, re.M)
 
 
 def test_coble_compare_same_and_invalid(tmp_path):

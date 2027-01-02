@@ -47,7 +47,7 @@ for file in "$OLD" "$NEW"; do
 	fi
 done
 
-# Writes one line for each package or setting: type, name, source, old, new, result
+# Writes one line for each package, setting or package listed twice: type, name, source, old, new, result
 rows=$(awk '
 	BEGIN { OFS = "\t" }
 
@@ -224,6 +224,19 @@ rows=$(awk '
 		print "package", names[2, b], source, show(versions[1, a], old_build), show(versions[2, b], new_build), (result == "" ? "same" : result)
 	}
 
+	# packages with the same name from two sources, eg conda and pip
+	function find_twice(f,    i, id, key) {
+		for (i = 1; i <= count[f]; i++) {
+			id = ids[f, i]
+			key = keys[id]
+			if (key ~ /^other:/) key = pip_key(substr(key, 7))
+			if (index(seen_from[f, key], "|" sources[id] "|")) continue
+			seen_from[f, key] = seen_from[f, key] "|" sources[id] "|"
+			listed[f, key] = join(listed[f, key], sources[id] " " show(versions[f, id]))
+			if (++times[f, key] == 2) { twice[f, ++twices[f]] = key; twice_name[f, key] = names[f, id] }
+		}
+	}
+
 	FNR == 1 { f++; section = "" }
 	{ sub(/\r$/, "") }
 	/^# Platform: / { platform[f] = $3 }
@@ -277,6 +290,17 @@ rows=$(awk '
 			if (!(id in done2)) print "package", names[2, id], sources[id], "-", show(versions[2, id]), "only in new"
 		}
 
+		find_twice(1)
+		find_twice(2)
+		for (i = 1; i <= twices[1]; i++) {
+			key = twice[1, i]
+			print "twice", twice_name[1, key], listed[1, key], (listed[1, key] == listed[2, key] ? "old and new" : "old")
+		}
+		for (i = 1; i <= twices[2]; i++) {
+			key = twice[2, i]
+			if (listed[1, key] != listed[2, key]) print "twice", twice_name[2, key], listed[2, key], "new"
+		}
+
 		if (channel_list[1] != channel_list[2]) {
 			print "setting", "channels", channel_list[1], "only in old"
 			print "setting", "channels", channel_list[2], "only in new"
@@ -290,6 +314,7 @@ rows=$(awk '
 
 notes=$(awk -F'\t' '$1 == "note" { print $2 }' <<< "$rows")
 settings=$(awk -F'\t' -v OFS='\t' '$1 == "setting" { print $2, $3, $4 }' <<< "$rows")
+twice=$(awk -F'\t' -v OFS='\t' '$1 == "twice" { print $2, $3, $4 }' <<< "$rows" | LC_ALL=C sort -f)
 packages=$(awk -F'\t' -v OFS='\t' '$1 == "package" { print $2, $3, $4, $5, $6 }' <<< "$rows" | LC_ALL=C sort -f)
 counts=$(awk -F'\t' '
 	$5 == "same" { same++; next }
@@ -319,6 +344,7 @@ markdown_table() {
 }
 
 package_header=$(printf 'Package\tSource\tOld\tNew\tResult')
+twice_header=$(printf 'Listed twice\tSources\tFile')
 setting_header=$(printf 'Section\tLine\tResult')
 
 echo ""
@@ -330,6 +356,11 @@ echo "$counts"
 if [[ -n "$packages" ]]; then
 	echo ""
 	printf '%s\n%s\n' "$package_header" "$packages" | print_table
+fi
+if [[ -n "$twice" ]]; then
+	echo ""
+	echo "Listed twice in the same file, usually only one of them can be used:"
+	printf '%s\n%s\n' "$twice_header" "$twice" | print_table
 fi
 if [[ -n "$settings" ]]; then
 	echo ""
@@ -351,6 +382,10 @@ if [[ -n "$OUTPUT" ]]; then
 		if [[ -n "$packages" ]]; then
 			echo ""
 			printf '%s\n%s\n' "$package_header" "$packages" | markdown_table
+		fi
+		if [[ -n "$twice" ]]; then
+			echo ""
+			printf '%s\n%s\n' "$twice_header" "$twice" | markdown_table
 		fi
 		if [[ -n "$settings" ]]; then
 			echo ""
