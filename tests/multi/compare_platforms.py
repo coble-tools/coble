@@ -17,6 +17,8 @@ def main(recipe, exports, out):
         path = exports.replace("PLATFORM", p)
         found[p] = read_cbl(path) if os.path.exists(path) else {}
     no_export = [p for p in PLATFORMS if not found[p]]
+    if no_export:
+        stop_early(no_export, exports, out)
 
     recipe_rows = []
     for key, version in wanted.items():
@@ -30,12 +32,26 @@ def main(recipe, exports, out):
 
     failed = [r for r in recipe_rows if r[-1].startswith("FAILED")]
     header = ["Source", "Package", "Recipe"] + PLATFORMS + ["Result"]
-    write_markdown(out + ".md", header, recipe_rows, other_rows, no_export)
+    write_markdown(out + ".md", header, recipe_rows, other_rows)
     write_csv(out + ".csv", header, recipe_rows + other_rows)
     print(open(out + ".md").read())
-    if no_export or failed:
-        print("FAILED: no export for", no_export, "- recipe packages wrong:", [r[1] for r in failed])
+    if failed:
+        print("FAILED: recipe packages wrong:", [r[1] for r in failed])
         sys.exit(1)
+
+
+# without every export there is nothing to compare, so only say which builds to look at
+def stop_early(no_export, exports, out):
+    with open(out + ".md", "w") as f:
+        f.write("## One recipe on four platforms\n\n**FAILED: the versions were not compared**\n\n")
+        for p in no_export:
+            # a build that started always saves its folder, even if it failed
+            if os.path.isdir(os.path.dirname(exports.replace("PLATFORM", p))):
+                f.write("- " + p + ": the build made no export, see the log of its conda job\n")
+            else:
+                f.write("- " + p + ": the build did not run or was stopped, so re-run the failed jobs\n")
+    print(open(out + ".md").read())
+    sys.exit(1)
 
 
 def read_cbl(path):
@@ -73,14 +89,12 @@ def other_result(got):
     return "same" if len(set(got)) == 1 else "versions differ"
 
 
-def write_markdown(path, header, recipe_rows, other_rows, no_export):
+def write_markdown(path, header, recipe_rows, other_rows):
     same = [r for r in other_rows if r[-1] == "same"]
     differ = [r for r in other_rows if r[-1] == "versions differ"]
     partial = [r for r in other_rows if r[-1] == "not on every platform"]
     with open(path, "w") as f:
         f.write("## One recipe on four platforms\n\n")
-        if no_export:
-            f.write("**No export from: " + ", ".join(no_export) + "**\n\n")
         f.write("### Packages in the recipe\n\n" + table(header, recipe_rows))
         f.write("\n### Packages brought in as dependencies\n\n")
         f.write(table(["", "Packages"], [
